@@ -73,26 +73,6 @@ class _DatewisePaymentReport {
   }
 }
 
-class _PayTypeModel {
-  final String id;
-  final String value;
-  final String label;
-
-  const _PayTypeModel({
-    required this.id,
-    required this.value,
-    required this.label,
-  });
-
-  factory _PayTypeModel.fromJson(Map<String, dynamic> json) {
-    return _PayTypeModel(
-      id: json['id']?.toString() ?? '',
-      value: json['value']?.toString() ?? '',
-      label: json['label']?.toString() ?? '',
-    );
-  }
-}
-
 class DatewisePaymentPage extends StatefulWidget {
   const DatewisePaymentPage({super.key});
 
@@ -110,132 +90,6 @@ class _DatewisePaymentPageState extends State<DatewisePaymentPage> {
 
   _DatewisePaymentReport? _report;
   String? _errorMsg;
-
-  List<_PayTypeModel> _payTypes = [];
-  _PayTypeModel? _selectedPayType;
-
-  @override
-  void initState() {
-    super.initState();
-    _fetchPayTypes();
-  }
-
-  Future<void> _fetchPayTypes() async {
-    try {
-      final session = await SessionManager.getAll();
-      final cid = session['cid']?.toString() ?? '21472147';
-      final lt = session['lt']?.toString() ?? '145';
-      final ln = session['ln']?.toString() ?? '145';
-      final deviceId = session['device_id']?.toString() ?? '145';
-
-      final response = await http.post(
-        Uri.parse('https://tradesoft.co.in/api/mobile/index.php'),
-        headers: {'Content-Type': 'application/x-www-form-urlencoded'},
-        body: {
-          'type': '71',
-          'cid': cid,
-          'lt': lt,
-          'ln': ln,
-          'device_id': deviceId,
-          'list_id': '22',
-        },
-      );
-
-      if (response.statusCode == 200) {
-        final Map<String, dynamic> resJson = jsonDecode(response.body);
-        if (resJson['error'] == false || resJson['error'] == 'false') {
-          final List dropdown = resJson['dropdown'] ?? [];
-          final List<_PayTypeModel> loaded = [];
-          for (var item in dropdown) {
-            loaded.add(_PayTypeModel.fromJson(item));
-          }
-          setState(() {
-            _payTypes = loaded;
-          });
-        }
-      }
-    } catch (e) {
-      debugPrint('Error fetching pay types: $e');
-    }
-  }
-
-  void _showPayTypeSelectionDialog() {
-    showDialog(
-      context: context,
-      builder: (context) {
-        String filterQuery = '';
-        return StatefulBuilder(
-          builder: (context, setDialogState) {
-            final filteredTypes = _payTypes
-                .where((e) => e.label.toLowerCase().contains(filterQuery.toLowerCase()))
-                .toList();
-
-            return Dialog(
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-              child: Container(
-                width: 300,
-                height: 380,
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-                child: Column(
-                  children: [
-                    const Text(
-                      'Select Pay Type',
-                      style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: _AppColors.textDark),
-                    ),
-                    const SizedBox(height: 12),
-                    TextField(
-                      onChanged: (v) {
-                        setDialogState(() {
-                          filterQuery = v;
-                        });
-                      },
-                      style: const TextStyle(fontSize: 13),
-                      decoration: InputDecoration(
-                        hintText: 'Search pay type...',
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(8), borderSide: const BorderSide(color: _AppColors.border)),
-                        prefixIcon: const Icon(Icons.search_rounded, size: 16, color: _AppColors.textLight),
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    Expanded(
-                      child: ListView(
-                        children: [
-                          ListTile(
-                            dense: true,
-                            title: const Text('Select One option', style: TextStyle(fontSize: 13, color: _AppColors.textDark)),
-                            onTap: () {
-                              setState(() {
-                                _selectedPayType = null;
-                              });
-                              Navigator.pop(context);
-                            },
-                          ),
-                          const Divider(height: 1, color: _AppColors.border),
-                          ...filteredTypes.map((e) {
-                            return ListTile(
-                              dense: true,
-                              title: Text(e.label, style: const TextStyle(fontSize: 13, color: _AppColors.textDark)),
-                              onTap: () {
-                                setState(() {
-                                  _selectedPayType = e;
-                                });
-                                Navigator.pop(context);
-                              },
-                            );
-                          }),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            );
-          },
-        );
-      },
-    );
-  }
 
   Future<void> _fetchReport() async {
     setState(() {
@@ -257,7 +111,6 @@ class _DatewisePaymentPageState extends State<DatewisePaymentPage> {
         'report_type': 'datewise payment',
         'sdate': _apiDate(_fromDate),
         'edate': _apiDate(_toDate),
-        'pay_type': _selectedPayType?.value ?? '',
       };
 
       debugPrint('[Datewise Payment] Request payload: $body');
@@ -324,46 +177,30 @@ class _DatewisePaymentPageState extends State<DatewisePaymentPage> {
       context: context,
       initialDate: isTo ? _toDate : _fromDate,
       firstDate: DateTime(2020),
-      lastDate: DateTime(2030),
+      lastDate: DateTime(2035),
       builder: (ctx, child) => Theme(
         data: Theme.of(ctx).copyWith(
           colorScheme: const ColorScheme.light(
             primary: _AppColors.primaryLight,
+            onPrimary: Colors.white,
+            surface: Colors.white,
+            onSurface: _AppColors.textDark,
           ),
         ),
         child: child!,
       ),
     );
+
     if (picked != null) {
-      setState(() => isTo ? _toDate = picked : _fromDate = picked);
+      setState(() {
+        if (isTo) {
+          _toDate = picked;
+        } else {
+          _fromDate = picked;
+        }
+      });
     }
   }
-
-  Widget _dateTile(DateTime dt, bool isTo) => GestureDetector(
-        onTap: () => _pickDate(isTo),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 13),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: _AppColors.border),
-          ),
-          child: Row(
-            children: [
-              const Icon(
-                Icons.calendar_today_rounded,
-                size: 14,
-                color: _AppColors.textMid,
-              ),
-              const SizedBox(width: 8),
-              Text(
-                _fmt(dt),
-                style: const TextStyle(fontSize: 13.5, color: _AppColors.textDark),
-              ),
-            ],
-          ),
-        ),
-      );
 
   Widget _lbl(String t) => Padding(
         padding: const EdgeInsets.only(bottom: 6, top: 14),
@@ -378,13 +215,23 @@ class _DatewisePaymentPageState extends State<DatewisePaymentPage> {
       );
 
   Widget _filterBody() => SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(14, 8, 14, 24),
+        padding: const EdgeInsets.fromLTRB(14, 20, 14, 24),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            _lbl('Pay Type'),
+            const Text(
+              'Datewise Payment Reports',
+              style: TextStyle(
+                fontSize: 22,
+                fontWeight: FontWeight.bold,
+                color: _AppColors.textDark,
+              ),
+            ),
+            const SizedBox(height: 14),
+
+            _lbl('From Date'),
             InkWell(
-              onTap: _showPayTypeSelectionDialog,
+              onTap: () => _pickDate(false),
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
                 decoration: BoxDecoration(
@@ -396,22 +243,37 @@ class _DatewisePaymentPageState extends State<DatewisePaymentPage> {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Text(
-                      _selectedPayType?.label ?? 'Select One option',
-                      style: TextStyle(
-                        fontSize: 13.5,
-                        color: _selectedPayType == null ? _AppColors.textMid : _AppColors.textDark,
-                      ),
+                      _fmt(_fromDate),
+                      style: const TextStyle(fontSize: 13.5, color: _AppColors.textDark),
                     ),
-                    const Icon(Icons.keyboard_arrow_down_rounded, size: 18, color: _AppColors.textMid),
+                    const Icon(Icons.calendar_today_rounded, size: 16, color: _AppColors.textMid),
                   ],
                 ),
               ),
             ),
 
-            _lbl('From Date'),
-            _dateTile(_fromDate, false),
             _lbl('To Date'),
-            _dateTile(_toDate, true),
+            InkWell(
+              onTap: () => _pickDate(true),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: _AppColors.border),
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      _fmt(_toDate),
+                      style: const TextStyle(fontSize: 13.5, color: _AppColors.textDark),
+                    ),
+                    const Icon(Icons.calendar_today_rounded, size: 16, color: _AppColors.textMid),
+                  ],
+                ),
+              ),
+            ),
 
             _lbl('Destination'),
             DropdownButtonFormField<String>(

@@ -79,33 +79,41 @@ class _BillWiseSalesReport {
       
       if (billItems.isNotEmpty) {
         for (final item in billItems) {
+          final p = double.tryParse(item['price']?.toString() ?? '') ?? 0.0;
+          final q = double.tryParse(item['qty']?.toString() ?? '') ?? 0.0;
+          final tx = double.tryParse(item['taxtotal']?.toString() ?? '') ?? 0.0;
+          final apiTotal = double.tryParse(item['total']?.toString() ?? '') ?? 0.0;
           itemsList.add(_BillWiseSalesItem(
             invNo: invNo,
             date: date,
             name: name,
             itemName: item['pname']?.toString().trim() ?? '',
-            price: double.tryParse(item['price']?.toString() ?? '') ?? 0.0,
-            qty: double.tryParse(item['qty']?.toString() ?? '') ?? 0.0,
+            price: p,
+            qty: q,
             taxPer: double.tryParse(item['tax_per']?.toString() ?? '') ?? 0.0,
             cgst: double.tryParse(item['cgst']?.toString() ?? '') ?? 0.0,
             sgst: double.tryParse(item['sgst']?.toString() ?? '') ?? 0.0,
-            totalTax: double.tryParse(item['taxtotal']?.toString() ?? '') ?? 0.0,
-            total: double.tryParse(item['total']?.toString() ?? '') ?? 0.0,
+            totalTax: tx,
+            total: apiTotal != 0.0 ? apiTotal : (p * q) + tx,
           ));
         }
       } else {
+        final p = double.tryParse(bill['price']?.toString() ?? '') ?? 0.0;
+        final q = double.tryParse(bill['qty']?.toString() ?? '') ?? 0.0;
+        final tx = double.tryParse(bill['taxtotal']?.toString() ?? '') ?? 0.0;
+        final apiTotal = double.tryParse(bill['total']?.toString() ?? '') ?? 0.0;
         itemsList.add(_BillWiseSalesItem(
           invNo: invNo,
           date: date,
           name: name,
           itemName: bill['pname']?.toString().trim() ?? '',
-          price: double.tryParse(bill['price']?.toString() ?? '') ?? 0.0,
-          qty: double.tryParse(bill['qty']?.toString() ?? '') ?? 0.0,
+          price: p,
+          qty: q,
           taxPer: double.tryParse(bill['tax_per']?.toString() ?? '') ?? 0.0,
           cgst: double.tryParse(bill['cgst']?.toString() ?? '') ?? 0.0,
           sgst: double.tryParse(bill['sgst']?.toString() ?? '') ?? 0.0,
-          totalTax: double.tryParse(bill['taxtotal']?.toString() ?? '') ?? 0.0,
-          total: double.tryParse(bill['total']?.toString() ?? '') ?? 0.0,
+          totalTax: tx,
+          total: apiTotal != 0.0 ? apiTotal : (p * q) + tx,
         ));
       }
     }
@@ -171,6 +179,18 @@ class _BillWiseSalesReportPageState extends State<BillWiseSalesReportPage> {
     _productSearchCtrl.dispose();
     _searchCtrl.dispose();
     super.dispose();
+  }
+
+  String _generateBillWiseCsv() {
+    final headers = ['INV NO', 'DATE', 'NAME', 'ITEM', 'PRICE', 'QTY', 'TAX', 'CGST', 'SGST', 'TOTAL TAX', 'TOTAL'];
+    String csv = '${headers.join(',')}\n';
+    if (_report != null) {
+      for (final item in _report!.items) {
+        csv += '"${item.invNo}","${item.date}","${item.name}","${item.itemName}",${item.price},${item.qty},"${item.taxPer}%",${item.cgst},${item.sgst},${item.totalTax},${item.total}\n';
+      }
+      csv += ',,,,,,,,,TOTAL,${_report!.total}\n';
+    }
+    return csv;
   }
 
   Future<void> _fetchSalesTypes() async {
@@ -277,7 +297,8 @@ class _BillWiseSalesReportPageState extends State<BillWiseSalesReportPage> {
         'edate'       : _apiDate(_toDate),
         'pid'         : _selectedProductId,
         'ss'          : _ssOption == 'Include SS' ? '1' : '0',
-        's_type'      : _salesType,
+        'sales_type'  : _salesType,
+        'category'    : _category,
       };
 
       final res = await http
@@ -387,18 +408,20 @@ class _BillWiseSalesReportPageState extends State<BillWiseSalesReportPage> {
             borderRadius: BorderRadius.circular(8),
             border: Border.all(color: _AppColors.border),
           ),
-          child: Row(children: [
-            const Icon(Icons.calendar_today_outlined, size: 16, color: _AppColors.textMid),
-            const SizedBox(width: 8),
-            Text(_fmt(dt),
-                style: const TextStyle(fontSize: 13.5, color: _AppColors.textDark)),
-          ]),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(_fmt(dt),
+                  style: const TextStyle(fontSize: 13.5, color: _AppColors.textDark)),
+              const Icon(Icons.calendar_today_outlined, size: 16, color: _AppColors.textMid),
+            ],
+          ),
         ),
       );
 
   Widget _dd(String val, List<String> opts, ValueChanged<String?> fn) =>
       DropdownButtonFormField<String>(
-        initialValue: val,
+        value: val,
         onChanged: fn,
         isExpanded: true,
         icon: const Icon(
@@ -413,8 +436,8 @@ class _BillWiseSalesReportPageState extends State<BillWiseSalesReportPage> {
             .toList(),
       );
 
-  Widget _hCell(String t, {int flex = 1, bool right = false}) => Expanded(
-        flex: flex,
+  Widget _hCell(String t, {required double width, bool right = false}) => SizedBox(
+        width: width,
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
           alignment: right ? Alignment.centerRight : Alignment.centerLeft,
@@ -427,13 +450,15 @@ class _BillWiseSalesReportPageState extends State<BillWiseSalesReportPage> {
       );
 
   Widget _dCell(String t,
-          {int flex = 1, bool right = false, bool bold = false, Color? color}) =>
-      Expanded(
-        flex: flex,
+          {required double width, bool right = false, bool bold = false, Color? color}) =>
+      SizedBox(
+        width: width,
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
           alignment: right ? Alignment.centerRight : Alignment.centerLeft,
           child: Text(t,
+              overflow: TextOverflow.ellipsis,
+              maxLines: 2,
               style: TextStyle(
                   fontSize: 11.5,
                   fontWeight: bold ? FontWeight.w700 : FontWeight.w500,
@@ -447,26 +472,16 @@ class _BillWiseSalesReportPageState extends State<BillWiseSalesReportPage> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Date Range
-            _lbl('Date Range'),
-            Row(
-              children: [
-                Expanded(child: _dateTile(_fromDate, false)),
-                const Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 8),
-                  child: Text(
-                    '–',
-                    style: TextStyle(fontSize: 16, color: _AppColors.textMid),
-                  ),
-                ),
-                Expanded(child: _dateTile(_toDate, true)),
-              ],
-            ),
+            _lbl('From Date'),
+            _dateTile(_fromDate, false),
+
+            _lbl('To Date'),
+            _dateTile(_toDate, true),
 
             // Sales Type
             _lbl('Sales Type'),
             DropdownButtonFormField<String>(
-              initialValue: _salesType,
+              value: _salesType.isEmpty ? null : _salesType,
               onChanged: (v) => setState(() => _salesType = v!),
               isExpanded: true,
               icon: const Icon(
@@ -538,7 +553,7 @@ class _BillWiseSalesReportPageState extends State<BillWiseSalesReportPage> {
             // Category
             _lbl('Category'),
             DropdownButtonFormField<String>(
-              initialValue: _category,
+              value: _category.isEmpty ? null : _category,
               onChanged: (v) => setState(() => _category = v!),
               isExpanded: true,
               icon: const Icon(
@@ -618,7 +633,6 @@ class _BillWiseSalesReportPageState extends State<BillWiseSalesReportPage> {
     final sw = MediaQuery.of(context).size.width;
     final list = _report?.items ?? [];
 
-    // Apply local search filter if needed
     final q = _query.toLowerCase().trim();
     final filtered = q.isEmpty
         ? list
@@ -645,7 +659,6 @@ class _BillWiseSalesReportPageState extends State<BillWiseSalesReportPage> {
 
     return Column(
       children: [
-        // Top Back Bar & Title
         Container(
           color: Colors.white,
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
@@ -670,8 +683,6 @@ class _BillWiseSalesReportPageState extends State<BillWiseSalesReportPage> {
             ],
           ),
         ),
-
-        // Search bar & Records count
         Container(
           color: Colors.white,
           padding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
@@ -688,7 +699,7 @@ class _BillWiseSalesReportPageState extends State<BillWiseSalesReportPage> {
                   controller: _searchCtrl,
                   style: const TextStyle(fontSize: 13.5, color: _AppColors.textDark),
                   decoration: const InputDecoration(
-                    hintText: 'Search invoice / name / item...',
+                    hintText: 'Search invoice / name...',
                     hintStyle: TextStyle(color: _AppColors.textLight, fontSize: 13),
                     prefixIcon: Icon(Icons.search_rounded, size: 18, color: _AppColors.textLight),
                     contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 12),
@@ -707,8 +718,6 @@ class _BillWiseSalesReportPageState extends State<BillWiseSalesReportPage> {
             ],
           ),
         ),
-
-        // Data rows
         Expanded(
           child: pageList.isEmpty
               ? const Center(
@@ -720,26 +729,25 @@ class _BillWiseSalesReportPageState extends State<BillWiseSalesReportPage> {
               : SingleChildScrollView(
                   scrollDirection: Axis.horizontal,
                   child: ConstrainedBox(
-                    constraints: BoxConstraints(minWidth: sw * 2.0),
+                    constraints: BoxConstraints(minWidth: sw * 1.25),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        // ── Table Header ──
                         Container(
                           color: _AppColors.primary,
                           child: Row(
                             children: [
-                              SizedBox(width: sw * 0.18, child: _buildHeaderCell('INV NO')),
-                              SizedBox(width: sw * 0.20, child: _buildHeaderCell('DATE')),
-                              SizedBox(width: sw * 0.35, child: _buildHeaderCell('NAME')),
-                              SizedBox(width: sw * 0.40, child: _buildHeaderCell('ITEM')),
-                              SizedBox(width: sw * 0.15, child: _buildHeaderCell('PRICE', alignRight: true)),
-                              SizedBox(width: sw * 0.12, child: _buildHeaderCell('QTY', alignRight: true)),
-                              SizedBox(width: sw * 0.12, child: _buildHeaderCell('TAX', alignRight: true)),
-                              SizedBox(width: sw * 0.15, child: _buildHeaderCell('CGST', alignRight: true)),
-                              SizedBox(width: sw * 0.15, child: _buildHeaderCell('SGST', alignRight: true)),
-                              SizedBox(width: sw * 0.20, child: _buildHeaderCell('TOTAL TAX', alignRight: true)),
-                              SizedBox(width: sw * 0.20, child: _buildHeaderCell('TOTAL', alignRight: true)),
+                              _hCell('INV NO',   width: 100),
+                              _hCell('DATE',     width: 100),
+                              _hCell('NAME',     width: 160),
+                              _hCell('ITEM',     width: 160),
+                              _hCell('PRICE',    width: 90,  right: true),
+                              _hCell('QTY',      width: 60,  right: true),
+                              _hCell('TAX %',    width: 60,  right: true),
+                              _hCell('CGST',     width: 90,  right: true),
+                              _hCell('SGST',     width: 90,  right: true),
+                              _hCell('TOTAL TAX',width: 90,  right: true),
+                              _hCell('TOTAL',    width: 100, right: true),
                             ],
                           ),
                         ),
@@ -754,17 +762,17 @@ class _BillWiseSalesReportPageState extends State<BillWiseSalesReportPage> {
                                   color: isEven ? Colors.white : const Color(0xFFF8FAFC),
                                   child: Row(
                                     children: [
-                                      SizedBox(width: sw * 0.18, child: _buildDataCell(item.invNo)),
-                                      SizedBox(width: sw * 0.20, child: _buildDataCell(item.date)),
-                                      SizedBox(width: sw * 0.35, child: _buildDataCell(item.name)),
-                                      SizedBox(width: sw * 0.40, child: _buildDataCell(item.itemName)),
-                                      SizedBox(width: sw * 0.15, child: _buildDataCell(item.price.toStringAsFixed(2), alignRight: true)),
-                                      SizedBox(width: sw * 0.12, child: _buildDataCell(item.qty.toStringAsFixed(2), alignRight: true)),
-                                      SizedBox(width: sw * 0.12, child: _buildDataCell('${item.taxPer}%', alignRight: true)),
-                                      SizedBox(width: sw * 0.15, child: _buildDataCell(item.cgst.toStringAsFixed(2), alignRight: true)),
-                                      SizedBox(width: sw * 0.15, child: _buildDataCell(item.sgst.toStringAsFixed(2), alignRight: true)),
-                                      SizedBox(width: sw * 0.20, child: _buildDataCell(item.totalTax.toStringAsFixed(2), alignRight: true)),
-                                      SizedBox(width: sw * 0.20, child: _buildDataCell(item.total.toStringAsFixed(2), alignRight: true, isBold: true)),
+                                      _dCell(item.invNo,   width: 100),
+                                      _dCell(item.date,    width: 100),
+                                      _dCell(item.name,    width: 160),
+                                      _dCell(item.itemName.isEmpty ? '-' : item.itemName, width: 160),
+                                      _dCell(item.price == 0 ? '-' : _fmtAmt(item.price),           width: 90,  right: true),
+                                      _dCell(item.qty == 0 ? '-' : item.qty.toStringAsFixed(2),      width: 60,  right: true),
+                                      _dCell(item.taxPer == 0 ? '-' : '${item.taxPer}%',             width: 60,  right: true),
+                                      _dCell(item.cgst == 0 ? '-' : _fmtAmt(item.cgst),             width: 90,  right: true),
+                                      _dCell(item.sgst == 0 ? '-' : _fmtAmt(item.sgst),             width: 90,  right: true),
+                                      _dCell(item.totalTax == 0 ? '-' : _fmtAmt(item.totalTax),     width: 90,  right: true),
+                                      _dCell(_fmtAmt(item.total), width: 100, right: true, bold: true, color: _AppColors.green),
                                     ],
                                   ),
                                 );

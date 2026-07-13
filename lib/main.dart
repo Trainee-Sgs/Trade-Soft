@@ -28,6 +28,7 @@ import 'Sales/sales_delivery.dart';
 import 'Sales/sales_invoice.dart';
 import 'Sales/sales_return_invoice.dart';
 import 'Reports/customer_statement.dart';
+import 'Reports/ledger_statement.dart';
 import 'Reports/customer_balance.dart';
 import 'Reports/customer_balance_datewise.dart';
 import 'Reports/customer_balance_detail.dart';
@@ -70,6 +71,15 @@ import 'Reports/gstr2_report.dart';
 import 'Reports/gstr3b_report.dart';
 import 'Reports/gstr3b_detail_report.dart';
 import 'Reports/customerwise_receipt_report.dart';
+import 'Reports/supplierwise_payment_report.dart';
+import 'Reports/billwise_payment_report.dart';
+import 'Reports/bill_wise_receipt_report.dart';
+import 'Reports/taxwise_sales_return_report.dart';
+import 'Reports/gst_sales_report_hsnwise.dart';
+import 'Reports/gst_purchase_report_itemwise.dart';
+import 'Reports/billwise_sales_return_report.dart';
+import 'Reports/trial_balance.dart';
+import 'Reports/balance_sheet.dart';
 import 'Profile/profile.dart';
 
 
@@ -373,6 +383,7 @@ class _MainScaffoldState extends State<MainScaffold> {
       case 'Supplier Balance':        return const SupplierBalancePage();
       case 'Supplier Statement':      return const SupplierStatementPage();
       case 'Customer Statement':      return const CustomerStatementPage();
+      case 'Ledger Statement':        return const LedgerStatementPage();
       case 'Product Wise Sales':      return const ProductWiseSalesPage();
       case 'Datewise Sales Report':   return const DatewiseSalesPage();
       case 'Customer Product Wise Sales Report': return const CustomerProductWiseSalesPage();
@@ -386,6 +397,12 @@ class _MainScaffoldState extends State<MainScaffold> {
       case 'Product Wise Purchase Reports': return const ProductWisePurchasePage();
       case 'Datewise Receipt Reports': return const DatewiseReceiptPage();
       case 'Datewise Payment Reports': return const DatewisePaymentPage();
+      case 'Supplier wise Payment Reports': return const SupplierwisePaymentReportPage();
+      case 'Billwise Payment Reports': return const BillwisePaymentReportPage();
+      case 'Bill-wise Receipt Report':  return const BillWiseReceiptReportPage();
+      case 'Taxwise Sales Return Report': return const TaxwiseSalesReturnReportPage();
+      case 'GST Sales Report HSN wise':  return const GstSalesReportHsnWisePage();
+      case 'GST Purchase Report Itemwise': return const GstPurchaseReportItemwisePage();
       case 'Bill wise Grn Reports':   return const BillWiseGrnPage();
       case 'Stock Status':            return const StockStatusPage();
       case 'All Stock Status':        return const AllStockStatusPage();
@@ -410,7 +427,9 @@ class _MainScaffoldState extends State<MainScaffold> {
       case 'GSTR-3B Report': return const Gstr3bReportPage();
       case 'GSTR-3B Detail': return const Gstr3bDetailReportPage();
       case 'Customer wise Receipt Reports': return const CustomerwiseReceiptReportPage();
-
+      case 'Billwise Sales Return Report': return const BillwiseSalesReturnReportPage();
+      case 'Trial Balance': return const TrialBalancePage();
+      case 'Balance Sheet': return const BalanceSheetPage();
 
       default:                        return _PlaceholderPage(title: page);
     }

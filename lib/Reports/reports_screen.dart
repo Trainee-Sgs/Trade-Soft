@@ -58,28 +58,29 @@ class _ReportsScreenState extends State<ReportsScreen> {
       _ReportCategory(
         title: 'LEDGER REPORTS',
         subReports: [
-          _SubReportItem(title: 'Ledger Summary', isImplemented: false),
-          _SubReportItem(title: 'Ledger Details', isImplemented: false),
+          _SubReportItem(title: 'Ledger Statement', isImplemented: true),
         ],
       ),
       _ReportCategory(
         title: 'SALES REPORTS',
         subReports: [
+          _SubReportItem(title: 'Bill-wise Sales Report', isImplemented: true),
           _SubReportItem(title: 'Datewise Sales Report', isImplemented: true),
           _SubReportItem(title: 'Product Wise Sales', isImplemented: true),
           _SubReportItem(title: 'Customer Product Wise Sales Report', isImplemented: true),
           _SubReportItem(title: 'Customer Summary', isImplemented: true),
           _SubReportItem(title: 'Margin Report', isImplemented: true),
           _SubReportItem(title: 'Customer Category Wise Sales', isImplemented: true),
-          _SubReportItem(title: 'Sales Register', isImplemented: false)
-
         ],
       ),
       _ReportCategory(
         title: 'PURCHASE REPORTS',
         subReports: [
-          _SubReportItem(title: 'Purchase Register', isImplemented: false),
-          _SubReportItem(title: 'Product Wise Purchase', isImplemented: false),
+          _SubReportItem(title: 'Bill-wise Purchase Reports', isImplemented: true),
+          _SubReportItem(title: 'Datewise Purchase Report', isImplemented: true),
+          _SubReportItem(title: 'Supplier Summary', isImplemented: true),
+          _SubReportItem(title: 'Product Wise Purchase Reports', isImplemented: true),
+          _SubReportItem(title: 'Bill wise Grn Reports', isImplemented: true),
         ],
       ),
       _ReportCategory(
@@ -87,8 +88,11 @@ class _ReportsScreenState extends State<ReportsScreen> {
         subReports: [
           _SubReportItem(title: 'Daily Transactions', isImplemented: false),
           _SubReportItem(title: 'Customer wise Receipt Reports', isImplemented: true),
+          _SubReportItem(title: 'Bill-wise Receipt Report', isImplemented: true),
           _SubReportItem(title: 'Datewise Receipt Reports', isImplemented: true),
           _SubReportItem(title: 'Datewise Payment Reports', isImplemented: true),
+          _SubReportItem(title: 'Supplier wise Payment Reports', isImplemented: true),
+          _SubReportItem(title: 'Billwise Payment Reports', isImplemented: true),
         ],
       ),
       _ReportCategory(
@@ -99,9 +103,11 @@ class _ReportsScreenState extends State<ReportsScreen> {
           _SubReportItem(title: 'GST Sales Billwise Reports', isImplemented: true),
           _SubReportItem(title: 'GST Sales Report Datewise', isImplemented: true),
           _SubReportItem(title: 'GST Sales Report Categorywise', isImplemented: true),
+          _SubReportItem(title: 'GST Sales Report HSN wise', isImplemented: true),
           _SubReportItem(title: 'GST Purchase Report Billwise', isImplemented: true),
           _SubReportItem(title: 'GST Purchase Report Taxwise', isImplemented: true),
           _SubReportItem(title: 'GST Purchase Report Datewise', isImplemented: true),
+          _SubReportItem(title: 'GST Purchase Report Itemwise', isImplemented: true),
           _SubReportItem(title: 'GST Sales TCS Report', isImplemented: true),
           _SubReportItem(title: 'GSTR-1 Report', isImplemented: true),
           _SubReportItem(title: 'GSTR-2 Report', isImplemented: true),
@@ -126,13 +132,15 @@ class _ReportsScreenState extends State<ReportsScreen> {
       _ReportCategory(
         title: 'GL REPORTS',
         subReports: [
-          _SubReportItem(title: 'General Ledger', isImplemented: false),
+          _SubReportItem(title: 'Trial Balance', isImplemented: true),
+          _SubReportItem(title: 'Balance Sheet', isImplemented: true),
         ],
       ),
       _ReportCategory(
         title: 'SALES RETURN REPORT',
         subReports: [
-          _SubReportItem(title: 'Sales Return Summary', isImplemented: false),
+          _SubReportItem(title: 'Billwise Sales Return Report', isImplemented: true),
+          _SubReportItem(title: 'Taxwise Sales Return Report', isImplemented: true),
         ],
       ),
     ];
