@@ -1,4 +1,10 @@
 import 'dart:convert';
+import 'package:excel/excel.dart' hide Border;
+import 'package:pdf/widgets.dart' as pw;
+import 'package:pdf/pdf.dart';
+import 'package:share_plus/share_plus.dart';
+import 'package:path_provider/path_provider.dart';
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:trade_soft/shared_preference.dart';
@@ -619,7 +625,7 @@ class _GstSalesTcsReportPageState extends State<GstSalesTcsReportPage> {
     int endIndex = startIndex + _pageSize;
     if (endIndex > totalRows) endIndex = totalRows;
 
-    final pageList = filtered.isEmpty ? <_GstTcsItem>[] : filtered.sublist(startIndex, endIndex);
+    final pageList = filtered.isEmpty ? <_GstTcsItem>[] : filtered;
 
     final totals = _report?.totals;
 

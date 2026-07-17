@@ -1,4 +1,10 @@
 import 'dart:async';
+import 'package:excel/excel.dart' hide Border;
+import 'package:pdf/widgets.dart' as pw;
+import 'package:pdf/pdf.dart';
+import 'package:share_plus/share_plus.dart';
+import 'package:path_provider/path_provider.dart';
+import 'dart:io';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
@@ -80,7 +86,8 @@ class _CustomerBalanceDatewiseReport {
 
 // ── Page ──────────────────────────────────────────────────────────────────────
 class CustomerBalanceDatewisePage extends StatefulWidget {
-  const CustomerBalanceDatewisePage({super.key});
+  final VoidCallback? onBack;
+  const CustomerBalanceDatewisePage({super.key, this.onBack});
 
   @override
   State<CustomerBalanceDatewisePage> createState() => _CustomerBalanceDatewisePageState();
@@ -433,9 +440,8 @@ class _CustomerBalanceDatewisePageState extends State<CustomerBalanceDatewisePag
               }),
             ),
             const Expanded(
-              child: Center(
                 child: Padding(
-                  padding: EdgeInsets.only(right: 48.0),
+                  padding: EdgeInsets.only(left: 4.0),
                   child: Text(
                     'Customer Balance Datewise',
                     style: TextStyle(
@@ -445,7 +451,6 @@ class _CustomerBalanceDatewisePageState extends State<CustomerBalanceDatewisePag
                     ),
                   ),
                 ),
-              ),
             ),
           ],
         ),
@@ -499,141 +504,125 @@ class _CustomerBalanceDatewisePageState extends State<CustomerBalanceDatewisePag
             )
             .toList();
 
-    int startIndex = _currentPage * _pageSize;
-    if (startIndex >= list.length) {
-      _currentPage = 0;
-      startIndex = 0;
-    }
-    final endIndex = (startIndex + _pageSize) < list.length ? (startIndex + _pageSize) : list.length;
-    final pageList = list.isEmpty ? <_CustomerBalanceDatewiseItem>[] : list.sublist(startIndex, endIndex);
+    final pageList = list;
 
-    return SingleChildScrollView(
+    return Column(
       key: const ValueKey('viewList'),
-      physics: const BouncingScrollPhysics(),
-      child: Column(
-        children: [
-          _backBar(),
-          _buildTotalStrip(),
-          const Divider(height: 1, thickness: 1, color: _AppColors.border),
-          Container(
-            color: Colors.white,
-            padding: EdgeInsets.fromLTRB(
-              sw * 0.035,
-              sh * 0.012,
-              sw * 0.035,
-              sh * 0.012,
+      children: [
+        Container(
+          color: Colors.white,
+          padding: EdgeInsets.fromLTRB(
+            sw * 0.035,
+            sh * 0.012,
+            sw * 0.035,
+            sh * 0.012,
+          ),
+          child: Container(
+            height: sh * 0.045,
+            decoration: BoxDecoration(
+              color: _AppColors.bg,
+              borderRadius: BorderRadius.circular(sw * 0.022),
+              border: Border.all(color: _AppColors.border),
             ),
-            child: Container(
-              height: sh * 0.045,
-              decoration: BoxDecoration(
-                color: _AppColors.bg,
-                borderRadius: BorderRadius.circular(sw * 0.022),
-                border: Border.all(color: _AppColors.border),
+            child: TextField(
+              controller: _searchCtrl,
+              onChanged: (v) => setState(() {
+                _query = v;
+                _currentPage = 0;
+              }),
+              style: TextStyle(
+                fontSize: sw * 0.033,
+                color: _AppColors.textDark,
               ),
-              child: TextField(
-                controller: _searchCtrl,
-                onChanged: (v) => setState(() {
-                  _query = v;
-                  _currentPage = 0;
-                }),
-                style: TextStyle(
-                  fontSize: sw * 0.033,
-                  color: _AppColors.textDark,
+              decoration: InputDecoration(
+                hintText: 'Search customer name/mobile...',
+                hintStyle: TextStyle(
+                  color: _AppColors.textLight,
+                  fontSize: sw * 0.030,
                 ),
-                decoration: InputDecoration(
-                  hintText: 'Search customer name/mobile...',
-                  hintStyle: TextStyle(
-                    color: _AppColors.textLight,
-                    fontSize: sw * 0.030,
-                  ),
-                  prefixIcon: Icon(
-                    Icons.search_rounded,
-                    size: sw * 0.042,
-                    color: _AppColors.textLight,
-                  ),
-                  suffixIcon: _query.isNotEmpty
-                      ? GestureDetector(
-                          onTap: () => setState(() {
-                            _searchCtrl.clear();
-                            _query = '';
-                            _currentPage = 0;
-                          }),
-                          child: Icon(
-                            Icons.close_rounded,
-                            size: sw * 0.038,
-                            color: _AppColors.textLight,
-                          ),
-                        )
-                      : null,
-                  border: InputBorder.none,
-                  contentPadding: const EdgeInsets.symmetric(vertical: 10),
+                prefixIcon: Icon(
+                  Icons.search_rounded,
+                  size: sw * 0.042,
+                  color: _AppColors.textLight,
                 ),
+                suffixIcon: _query.isNotEmpty
+                    ? GestureDetector(
+                        onTap: () => setState(() {
+                          _searchCtrl.clear();
+                          _query = '';
+                          _currentPage = 0;
+                        }),
+                        child: Icon(
+                          Icons.close_rounded,
+                          size: sw * 0.038,
+                          color: _AppColors.textLight,
+                        ),
+                      )
+                    : null,
+                border: InputBorder.none,
+                contentPadding: const EdgeInsets.symmetric(vertical: 10),
               ),
             ),
           ),
-          Container(
-            color: Colors.white,
-            padding: EdgeInsets.fromLTRB(sw * 0.040, 0, sw * 0.040, sh * 0.010),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  '${list.length} record${list.length == 1 ? '' : 's'}',
-                  style: TextStyle(fontSize: sw * 0.030, color: _AppColors.textLight),
-                ),
-              ],
-            ),
+        ),
+        Container(
+          color: Colors.white,
+          padding: EdgeInsets.fromLTRB(sw * 0.040, 0, sw * 0.040, sh * 0.010),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                '${list.length} record${list.length == 1 ? '' : 's'}',
+                style: TextStyle(fontSize: sw * 0.030, color: _AppColors.textLight),
+              ),
+            ],
           ),
-          const Divider(height: 1, thickness: 1, color: _AppColors.border),
-          list.isEmpty
+        ),
+        const Divider(height: 1, thickness: 1, color: _AppColors.border),
+        Expanded(
+          child: list.isEmpty
               ? const Padding(
                   padding: EdgeInsets.symmetric(vertical: 40),
                   child: Center(
                     child: Text(
-                      'No customer balance datewise records found',
-                      style: TextStyle(
-                        fontSize: 13,
-                        color: _AppColors.textLight,
-                      ),
+                      'No customer balance records found',
+                      style: TextStyle(fontSize: 13, color: _AppColors.textLight),
                     ),
                   ),
                 )
-              : Column(
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(14, 14, 14, 10),
-                      child: Container(
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(8),
-                          border: Border.all(color: _AppColors.border),
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.black.withOpacity(0.04),
-                              blurRadius: 6,
-                              offset: const Offset(0, 2),
-                            ),
-                          ],
-                        ),
-                        child: ClipRRect(
-                          borderRadius: BorderRadius.circular(8),
-                          child: SingleChildScrollView(
-                            scrollDirection: Axis.horizontal,
-                            physics: const BouncingScrollPhysics(),
-                            child: Table(
+              : Container(
+                  margin: const EdgeInsets.fromLTRB(14, 14, 14, 10),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: _AppColors.border),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withOpacity(0.04),
+                        blurRadius: 6,
+                        offset: const Offset(0, 2),
+                      ),
+                    ],
+                  ),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(8),
+                    child: SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      physics: const BouncingScrollPhysics(),
+                      child: SizedBox(
+                        width: 550,
+                        child: Column(
+                          children: [
+                            Table(
                               defaultVerticalAlignment: TableCellVerticalAlignment.middle,
                               columnWidths: const {
-                                0: FixedColumnWidth(50),  // S.No
-                                1: FixedColumnWidth(160), // Description / Customer Name
-                                2: FixedColumnWidth(100), // Mobile
-                                3: FixedColumnWidth(80),  // Sales
-                                4: FixedColumnWidth(80),  // Collection
-                                5: FixedColumnWidth(80),  // Balance
+                                0: FixedColumnWidth(50),
+                                1: FixedColumnWidth(160),
+                                2: FixedColumnWidth(100),
+                                3: FixedColumnWidth(80),
+                                4: FixedColumnWidth(80),
+                                5: FixedColumnWidth(80),
                               },
-                              border: const TableBorder(
-                                horizontalInside: BorderSide(color: _AppColors.border, width: 1),
-                                verticalInside: BorderSide(color: _AppColors.border, width: 1),
-                              ),
                               children: [
                                 TableRow(
                                   decoration: const BoxDecoration(color: _AppColors.primary),
@@ -646,47 +635,71 @@ class _CustomerBalanceDatewisePageState extends State<CustomerBalanceDatewisePag
                                     _buildHeaderCell('Balance', alignRight: true),
                                   ],
                                 ),
-                                for (int i = 0; i < pageList.length; i++)
-                                  TableRow(
-                                    decoration: BoxDecoration(
-                                      color: i % 2 == 0 ? Colors.white : const Color(0xFFF8FAFC),
-                                    ),
-                                    children: [
-                                      _buildDataCell(pageList[i].sno.toString()),
-                                      _buildDataCell(
-                                        pageList[i].name.isEmpty ? '-' : pageList[i].name,
-                                        isBold: true,
-                                      ),
-                                      _buildDataCell(pageList[i].mobile.isEmpty ? '-' : pageList[i].mobile),
-                                      _buildDataCell(
-                                        pageList[i].sales.toStringAsFixed(0),
-                                        alignRight: true,
-                                      ),
-                                      _buildDataCell(
-                                        pageList[i].coll.toStringAsFixed(0),
-                                        alignRight: true,
-                                      ),
-                                      _buildDataCell(
-                                        pageList[i].bal.toStringAsFixed(0),
-                                        alignRight: true,
-                                        isBold: true,
-                                        color: pageList[i].bal < 0
-                                            ? _AppColors.red
-                                            : (pageList[i].bal > 0 ? _AppColors.green : _AppColors.textDark),
-                                      ),
-                                    ],
-                                  ),
                               ],
                             ),
-                          ),
+                            Expanded(
+                              child: SingleChildScrollView(
+                                scrollDirection: Axis.vertical,
+                                physics: const BouncingScrollPhysics(),
+                                child: Table(
+                                  defaultVerticalAlignment: TableCellVerticalAlignment.middle,
+                                  columnWidths: const {
+                                    0: FixedColumnWidth(50),
+                                    1: FixedColumnWidth(160),
+                                    2: FixedColumnWidth(100),
+                                    3: FixedColumnWidth(80),
+                                    4: FixedColumnWidth(80),
+                                    5: FixedColumnWidth(80),
+                                  },
+                                  border: const TableBorder(
+                                    horizontalInside: BorderSide(color: _AppColors.border, width: 1),
+                                    verticalInside: BorderSide(color: _AppColors.border, width: 1),
+                                  ),
+                                  children: [
+                                    for (int i = 0; i < pageList.length; i++)
+                                      TableRow(
+                                        decoration: BoxDecoration(
+                                          color: i % 2 == 0 ? Colors.white : const Color(0xFFF8FAFC),
+                                        ),
+                                        children: [
+                                          _buildDataCell(pageList[i].sno.toString()),
+                                          _buildDataCell(
+                                            pageList[i].name.isEmpty ? '-' : pageList[i].name,
+                                            isBold: true,
+                                          ),
+                                          _buildDataCell(pageList[i].mobile.isEmpty ? '-' : pageList[i].mobile),
+                                          _buildDataCell(
+                                            pageList[i].sales.toStringAsFixed(0),
+                                            alignRight: true,
+                                          ),
+                                          _buildDataCell(
+                                            pageList[i].coll.toStringAsFixed(0),
+                                            alignRight: true,
+                                          ),
+                                          _buildDataCell(
+                                            pageList[i].bal.toStringAsFixed(0),
+                                            alignRight: true,
+                                            isBold: true,
+                                            color: pageList[i].bal < 0
+                                                ? _AppColors.red
+                                                : (pageList[i].bal > 0 ? _AppColors.green : _AppColors.textDark),
+                                          ),
+                                        ],
+                                      ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     ),
-                    _buildPaginationRow(list.length),
-                  ],
+                  ),
                 ),
-        ],
-      ),
+        ),
+        const Divider(height: 1, thickness: 1, color: _AppColors.border),
+        _buildTotalStrip(),
+      ],
     );
   }
 
@@ -695,6 +708,42 @@ class _CustomerBalanceDatewisePageState extends State<CustomerBalanceDatewisePag
     return Scaffold(
       backgroundColor: _AppColors.bg,
       resizeToAvoidBottomInset: true,
+      appBar: AppBar(
+        backgroundColor: _AppColors.primary,
+        elevation: 0,
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back_ios_new_rounded, color: Colors.white, size: 20),
+          onPressed: () {
+            if (_showList) {
+              setState(() {
+                _showList = false;
+              });
+            } else {
+              widget.onBack?.call();
+            }
+          },
+        ),
+        title: Text(
+          _showList ? 'Datewise' : 'Customer Balance Datewise',
+          style: const TextStyle(
+            color: Colors.white,
+            fontSize: 16,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        actions: _showList ? [
+          IconButton(
+            icon: const Icon(Icons.share, color: Colors.white, size: 20),
+            onPressed: _shareExcel,
+            tooltip: 'Share Excel',
+          ),
+          IconButton(
+            icon: const Icon(Icons.picture_as_pdf, color: Colors.white, size: 20),
+            onPressed: _sharePdf,
+            tooltip: 'Share PDF',
+          ),
+        ] : null,
+      ),
       body: SafeArea(
         top: false,
         child: AnimatedSwitcher(
@@ -711,5 +760,111 @@ class _CustomerBalanceDatewisePageState extends State<CustomerBalanceDatewisePag
       ),
     );
   }
-}
 
+  Future<void> _shareExcel() async {
+    try {
+      final dir = await getTemporaryDirectory();
+      final list = _report?.data ?? [];
+
+      var excel = Excel.createExcel();
+      Sheet sheetObject = excel['Sheet1'];
+
+      sheetObject.appendRow([
+        TextCellValue('S.No'),
+        TextCellValue('Customer Name'),
+        TextCellValue('Mobile'),
+        TextCellValue('Sales'),
+        TextCellValue('Collection'),
+        TextCellValue('Balance'),
+      ]);
+
+      for (int i = 0; i < list.length; i++) {
+        final item = list[i];
+        sheetObject.appendRow([
+          IntCellValue(i + 1),
+          TextCellValue(item.name),
+          TextCellValue(item.mobile),
+          DoubleCellValue(item.sales),
+          DoubleCellValue(item.coll),
+          DoubleCellValue(item.bal),
+        ]);
+      }
+
+      sheetObject.appendRow([
+        TextCellValue(''),
+        TextCellValue(''),
+        TextCellValue('TOTAL'),
+        DoubleCellValue(_report?.totalSales ?? 0.0),
+        DoubleCellValue(_report?.totalColl ?? 0.0),
+        DoubleCellValue(_report?.totalBal ?? 0.0),
+      ]);
+
+      var fileBytes = excel.save();
+      final file = File('${dir.path}/customer_balance_datewise_report.xlsx');
+      await file.writeAsBytes(fileBytes!);
+
+      await Share.shareXFiles([XFile(file.path, mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')], subject: 'Customer Balance Datewise Report');
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Error sharing Excel: $e')));
+      }
+    }
+  }
+
+  Future<void> _sharePdf() async {
+    try {
+      final dir = await getTemporaryDirectory();
+      final list = _report?.data ?? [];
+
+      final pdf = pw.Document();
+
+      pdf.addPage(
+        pw.MultiPage(
+          pageFormat: PdfPageFormat.a4,
+          build: (context) => [
+            pw.Header(
+              level: 0,
+              child: pw.Text('Customer Balance Datewise Report', style: pw.TextStyle(fontSize: 18, fontWeight: pw.FontWeight.bold)),
+            ),
+            pw.TableHelper.fromTextArray(
+              context: context,
+              headers: ['S.No', 'Customer Name', 'Mobile', 'Sales', 'Collection', 'Balance'],
+              data: List<List<dynamic>>.generate(
+                list.length,
+                (index) => [
+                  index + 1,
+                  list[index].name,
+                  list[index].mobile,
+                  'Rs. ${list[index].sales.toStringAsFixed(2)}',
+                  'Rs. ${list[index].coll.toStringAsFixed(2)}',
+                  'Rs. ${list[index].bal.toStringAsFixed(2)}',
+                ],
+              ),
+            ),
+            pw.SizedBox(height: 20),
+            pw.Align(
+              alignment: pw.Alignment.centerRight,
+              child: pw.Column(
+                crossAxisAlignment: pw.CrossAxisAlignment.end,
+                children: [
+                  pw.Text('Total Sales: Rs. ${(_report?.totalSales ?? 0.0).toStringAsFixed(2)}', style: pw.TextStyle(fontWeight: pw.FontWeight.bold)),
+                  pw.Text('Total Collection: Rs. ${(_report?.totalColl ?? 0.0).toStringAsFixed(2)}', style: pw.TextStyle(fontWeight: pw.FontWeight.bold)),
+                  pw.Text('Total Balance: Rs. ${(_report?.totalBal ?? 0.0).toStringAsFixed(2)}', style: pw.TextStyle(fontWeight: pw.FontWeight.bold)),
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
+
+      final file = File('${dir.path}/customer_balance_datewise_report.pdf');
+      await file.writeAsBytes(await pdf.save());
+
+      await Share.shareXFiles([XFile(file.path, mimeType: 'application/pdf')], subject: 'Customer Balance Datewise Report');
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Error sharing PDF: $e')));
+      }
+    }
+  }
+}

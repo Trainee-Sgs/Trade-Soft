@@ -1,4 +1,10 @@
 import 'dart:async';
+import 'package:excel/excel.dart' hide Border;
+import 'package:pdf/widgets.dart' as pw;
+import 'package:pdf/pdf.dart';
+import 'package:share_plus/share_plus.dart';
+import 'package:path_provider/path_provider.dart';
+import 'dart:io';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
@@ -653,7 +659,7 @@ class _BillWiseSalesReportPageState extends State<BillWiseSalesReportPage> {
         : filtered.length;
     final pageList = filtered.isEmpty
         ? <_BillWiseSalesItem>[]
-        : filtered.sublist(startIndex, endIndex);
+        : filtered;
 
     final totalRows = filtered.length;
 

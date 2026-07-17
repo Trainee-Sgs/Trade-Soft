@@ -1,4 +1,7 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
+import 'package:trade_soft/shared_preference.dart';
 
 class AppColors {
   static const primary = Color(0xFF0D2B4E);
@@ -35,253 +38,19 @@ class ChequeReceivedRecord {
     required this.status,
     this.remarks = '',
   });
+
+  factory ChequeReceivedRecord.fromJson(Map<String, dynamic> j) => ChequeReceivedRecord(
+        id:          int.tryParse(j['id']?.toString() ?? '') ?? 0,
+        date:        j['date']?.toString() ?? '',
+        name:        j['name']?.toString() ?? '',
+        depositDate: j['d_date']?.toString() ?? '',
+        paidAmount:  double.tryParse(j['amount']?.toString() ?? j['total']?.toString() ?? '') ?? 0.0,
+        status:      j['status']?.toString() ?? '',
+        remarks:     j['remark']?.toString() ?? '',
+      );
 }
 
-// ─── Pay Account options ────────────────────────────────────────────────────
-const List<String> kPayAccounts = [
-  'SBI',
-  'Indian Bank',
-  'ICICI',
-  'HDFC',
-  'Loan amount',
-  'PETTY CASH',
-];
-
-// ─── Cheque Dialog ──────────────────────────────────────────────────────────
-Future<void> showChequeDialog({
-  required BuildContext context,
-  required ChequeReceivedRecord record,
-  required String remarks,
-  required VoidCallback onSaved,
-}) async {
-  final sw = MediaQuery.of(context).size.width;
-  final sh = MediaQuery.of(context).size.height;
-
-  // Pre-fill date with today's date
-  final now = DateTime.now();
-  final initialDate =
-      '${now.day.toString().padLeft(2, '0')}-${now.month.toString().padLeft(2, '0')}-${now.year}';
-
-  String selectedDate = initialDate;
-  String? selectedAccount;
-
-  await showDialog(
-    context: context,
-    barrierColor: Colors.black54,
-    builder: (ctx) => StatefulBuilder(
-      builder: (ctx, setDlgState) {
-        return Dialog(
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(sw * 0.040),
-          ),
-          elevation: 12,
-          clipBehavior: Clip.antiAlias,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              // ── Blue Header ─────────────────────────────────────────
-              Container(
-                width: double.infinity,
-                padding: EdgeInsets.symmetric(
-                  horizontal: sw * 0.048,
-                  vertical: sw * 0.042,
-                ),
-                decoration: const BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: [Color(0xFF1A4A7A), AppColors.primaryLight],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  ),
-                ),
-                child: Row(
-                  children: [
-                    Container(
-                      padding: EdgeInsets.all(sw * 0.020),
-                      decoration: BoxDecoration(
-                        color: Colors.white.withOpacity(0.15),
-                        borderRadius: BorderRadius.circular(sw * 0.020),
-                      ),
-                      child: Icon(
-                        Icons.receipt_long_rounded,
-                        color: Colors.white,
-                        size: sw * 0.048,
-                      ),
-                    ),
-                    SizedBox(width: sw * 0.026),
-                    Text(
-                      'Cheque',
-                      style: TextStyle(
-                        fontSize: sw * 0.050,
-                        fontWeight: FontWeight.w700,
-                        color: Colors.white,
-                      ),
-                    ),
-                    const Spacer(),
-                    GestureDetector(
-                      onTap: () => Navigator.of(ctx).pop(),
-                      child: Container(
-                        padding: EdgeInsets.all(sw * 0.016),
-                        decoration: BoxDecoration(
-                          color: Colors.white.withOpacity(0.18),
-                          borderRadius: BorderRadius.circular(sw * 0.018),
-                        ),
-                        child: Icon(
-                          Icons.close_rounded,
-                          color: Colors.white,
-                          size: sw * 0.040,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-
-              // ── Body ────────────────────────────────────────────────
-              Container(
-                color: Colors.white,
-                padding: EdgeInsets.fromLTRB(
-                  sw * 0.050,
-                  sh * 0.026,
-                  sw * 0.050,
-                  sw * 0.050,
-                ),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    // ── Date Row ──────────────────────────────────────
-                    _DialogRow(
-                      label: 'Date',
-                      sw: sw,
-                      child: GestureDetector(
-                        onTap: () async {
-                          final picked = await showDatePicker(
-                            context: ctx,
-                            initialDate: DateTime.now(),
-                            firstDate: DateTime(2020),
-                            lastDate: DateTime(2035),
-                          );
-                          if (picked != null) {
-                            setDlgState(() {
-                              selectedDate =
-                                  '${picked.day.toString().padLeft(2, '0')}-'
-                                  '${picked.month.toString().padLeft(2, '0')}-'
-                                  '${picked.year}';
-                            });
-                          }
-                        },
-                        child: _DialogField(
-                          sw: sw,
-                          child: Row(
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  selectedDate,
-                                  style: TextStyle(
-                                    fontSize: sw * 0.036,
-                                    color: AppColors.textDark,
-                                  ),
-                                ),
-                              ),
-                              Icon(
-                                Icons.calendar_today_rounded,
-                                color: AppColors.primaryLight,
-                                size: sw * 0.040,
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                    SizedBox(height: sh * 0.018),
-
-                    // ── Pay Account Row ───────────────────────────────
-                    _DialogRow(
-                      label: 'Pay account',
-                      sw: sw,
-                      child: _DialogField(
-                        sw: sw,
-                        child: DropdownButtonHideUnderline(
-                          child: DropdownButton<String>(
-                            value: selectedAccount,
-                            isExpanded: true,
-                            hint: Text(
-                              'Select Option',
-                              style: TextStyle(
-                                fontSize: sw * 0.036,
-                                color: AppColors.textLight,
-                              ),
-                            ),
-                            icon: Icon(
-                              Icons.keyboard_arrow_down_rounded,
-                              color: AppColors.primaryLight,
-                            ),
-                            items: kPayAccounts
-                                .map(
-                                  (a) => DropdownMenuItem(
-                                    value: a,
-                                    child: Text(
-                                      a,
-                                      style: TextStyle(
-                                        fontSize: sw * 0.036,
-                                        color: AppColors.textDark,
-                                      ),
-                                      overflow: TextOverflow.ellipsis,
-                                      maxLines: 1,
-                                      softWrap: false,
-                                    ),
-                                  ),
-                                )
-                                .toList(),
-                            onChanged: (v) =>
-                                setDlgState(() => selectedAccount = v),
-                          ),
-                        ),
-                      ),
-                    ),
-                    SizedBox(height: sh * 0.030),
-
-                    // ── Save Button ───────────────────────────────────
-                    SizedBox(
-                      width: double.infinity,
-                      child: ElevatedButton(
-                        onPressed: selectedAccount == null
-                            ? null
-                            : () {
-                                Navigator.of(ctx).pop();
-                                onSaved();
-                              },
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: AppColors.primaryLight,
-                          disabledBackgroundColor: AppColors.border,
-                          elevation: 0,
-                          padding: EdgeInsets.symmetric(vertical: sh * 0.018),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(sw * 0.026),
-                          ),
-                        ),
-                        child: Text(
-                          'SAVE',
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontSize: sw * 0.038,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: 1.2,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        );
-      },
-    ),
-  );
-}
-
-// ── Small helpers for dialog layout ─────────────────────────────────────────
+// ─── Small helpers for dialog layout ─────────────────────────────────────────
 class _DialogRow extends StatelessWidget {
   final String label;
   final Widget child;
@@ -344,67 +113,462 @@ class ChequeReceivedPage extends StatefulWidget {
 }
 
 class _ChequeReceivedPageState extends State<ChequeReceivedPage> {
-  final List<ChequeReceivedRecord> _records = const [
-    ChequeReceivedRecord(
-      id: 90,
-      date: '23-07-2022',
-      name: 'Hari Haran',
-      depositDate: '23-07-2022',
-      paidAmount: 6900,
-      status: 'Received',
-    ),
-    ChequeReceivedRecord(
-      id: 17,
-      date: '15-07-2022',
-      name: 'Ramesh Kumar',
-      depositDate: '20-07-2022',
-      paidAmount: 5000,
-      status: 'Pending',
-    ),
-    ChequeReceivedRecord(
-      id: 16,
-      date: '10-06-2022',
-      name: 'Siva Subramanian',
-      depositDate: '15-06-2022',
-      paidAmount: 12500,
-      status: 'Received',
-    ),
-  ];
+  List<ChequeReceivedRecord> _records = [];
+  bool _isLoading = false;
+  String? _errorMsg;
+
+  @override
+  void initState() {
+    super.initState();
+    _fetchChequeReceived();
+  }
+
+  Future<void> _fetchChequeReceived() async {
+    setState(() {
+      _isLoading = true;
+      _errorMsg = null;
+    });
+
+    try {
+      final cid = await SessionManager.getCid();
+      final deviceId = await SessionManager.getDeviceId();
+      final lt = await SessionManager.getLt();
+      final ln = await SessionManager.getLn();
+
+      final body = {
+        'type': '104',
+        'cid': (cid == 0 || cid.toString().isEmpty) ? '21472147' : cid.toString(),
+        'device_id': deviceId.isEmpty ? '145' : deviceId,
+        'lt': (lt == 0.0) ? '145' : lt.toString(),
+        'ln': (ln == 0.0) ? '145' : ln.toString(),
+      };
+
+      final response = await http.post(
+        Uri.parse('https://tradesoft.co.in/api/mobile/index.php'),
+        body: body,
+      ).timeout(const Duration(seconds: 20));
+
+      if (response.statusCode == 200) {
+        final parsed = jsonDecode(response.body);
+        if (parsed['error'] == false) {
+          final list = parsed['data'] as List? ?? [];
+          setState(() {
+            _records = list.map((e) => ChequeReceivedRecord.fromJson(e)).toList();
+            _isLoading = false;
+          });
+        } else {
+          setState(() {
+            _errorMsg = parsed['message']?.toString() ?? 'No data found';
+            _isLoading = false;
+          });
+        }
+      } else {
+        setState(() {
+          _errorMsg = 'Server error: ${response.statusCode}';
+          _isLoading = false;
+        });
+      }
+    } catch (e) {
+      setState(() {
+        _errorMsg = 'Error: $e';
+        _isLoading = false;
+      });
+    }
+  }
+
+  Future<void> _submitChequeReceive(int receiptNo, String payAcc, String chqDate) async {
+    setState(() {
+      _isLoading = true;
+    });
+
+    try {
+      final cid = await SessionManager.getCid();
+      final deviceId = await SessionManager.getDeviceId();
+      final lt = await SessionManager.getLt();
+      final ln = await SessionManager.getLn();
+
+      final body = {
+        'type': '105',
+        'cid': (cid == 0 || cid.toString().isEmpty) ? '21472147' : cid.toString(),
+        'device_id': deviceId.isEmpty ? '145' : deviceId,
+        'lt': (lt == 0.0) ? '145' : lt.toString(),
+        'ln': (ln == 0.0) ? '145' : ln.toString(),
+        'rno': receiptNo.toString(),
+        'action': '1',
+        'pay_acc': payAcc,
+        'chq_date': chqDate,
+      };
+
+      final response = await http.post(
+        Uri.parse('https://tradesoft.co.in/api/mobile/index.php'),
+        body: body,
+      ).timeout(const Duration(seconds: 20));
+
+      if (response.statusCode == 200) {
+        final parsed = jsonDecode(response.body);
+        if (parsed['error'] == false) {
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(content: Text('Cheque received successfully!'), backgroundColor: AppColors.green),
+            );
+          }
+          _fetchChequeReceived();
+        } else {
+          setState(() {
+            _errorMsg = parsed['message']?.toString() ?? 'Failed to receive cheque';
+            _isLoading = false;
+          });
+        }
+      } else {
+        setState(() {
+          _errorMsg = 'Server error: ${response.statusCode}';
+          _isLoading = false;
+        });
+      }
+    } catch (e) {
+      setState(() {
+        _errorMsg = 'Error: $e';
+        _isLoading = false;
+      });
+    }
+  }
+
+  Future<void> _showReceiveChequeDialog(ChequeReceivedRecord record, String remarks) async {
+    final sw = MediaQuery.of(context).size.width;
+    final sh = MediaQuery.of(context).size.height;
+
+    // Pre-fill date with today's date
+    final now = DateTime.now();
+    String selectedDate =
+        '${now.day.toString().padLeft(2, '0')}-${now.month.toString().padLeft(2, '0')}-${now.year}';
+
+    List<Map<String, dynamic>> accounts = [];
+    bool isLoadingAccounts = true;
+    Map<String, dynamic>? selectedAccount;
+
+    // Fetch accounts (type: 59)
+    try {
+      final cid = await SessionManager.getCid();
+      final deviceId = await SessionManager.getDeviceId();
+      final lt = await SessionManager.getLt();
+      final ln = await SessionManager.getLn();
+
+      final body = {
+        'type': '59',
+        'cid': (cid == 0 || cid.toString().isEmpty) ? '21472147' : cid.toString(),
+        'device_id': deviceId.isEmpty ? '145' : deviceId,
+        'lt': (lt == 0.0) ? '145' : lt.toString(),
+        'ln': (ln == 0.0) ? '145' : ln.toString(),
+      };
+
+      final response = await http.post(
+        Uri.parse('https://tradesoft.co.in/api/mobile/index.php'),
+        body: body,
+      ).timeout(const Duration(seconds: 20));
+
+      if (response.statusCode == 200) {
+        final parsed = jsonDecode(response.body);
+        if (parsed['error'] == false) {
+          final list = parsed['data'] as List? ?? [];
+          accounts = list.map((e) => e as Map<String, dynamic>).toList();
+        }
+      }
+    } catch (e) {
+      debugPrint('Error fetching accounts: $e');
+    } finally {
+      isLoadingAccounts = false;
+    }
+
+    if (!mounted) return;
+
+    await showDialog(
+      context: context,
+      barrierColor: Colors.black54,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDlgState) {
+          return Dialog(
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(sw * 0.040),
+            ),
+            elevation: 12,
+            clipBehavior: Clip.antiAlias,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                // ── Blue Header ─────────────────────────────────────────
+                Container(
+                  width: double.infinity,
+                  padding: EdgeInsets.symmetric(
+                    horizontal: sw * 0.048,
+                    vertical: sw * 0.042,
+                  ),
+                  decoration: const BoxDecoration(
+                    gradient: LinearGradient(
+                      colors: [Color(0xFF1A4A7A), AppColors.primaryLight],
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      Container(
+                        padding: EdgeInsets.all(sw * 0.020),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withOpacity(0.15),
+                          borderRadius: BorderRadius.circular(sw * 0.020),
+                        ),
+                        child: Icon(
+                          Icons.receipt_long_rounded,
+                          color: Colors.white,
+                          size: sw * 0.048,
+                        ),
+                      ),
+                      SizedBox(width: sw * 0.026),
+                      Text(
+                        'Cheque',
+                        style: TextStyle(
+                          fontSize: sw * 0.050,
+                          fontWeight: FontWeight.w700,
+                          color: Colors.white,
+                        ),
+                      ),
+                      const Spacer(),
+                      GestureDetector(
+                        onTap: () => Navigator.of(ctx).pop(),
+                        child: Container(
+                          padding: EdgeInsets.all(sw * 0.016),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withOpacity(0.18),
+                            borderRadius: BorderRadius.circular(sw * 0.018),
+                          ),
+                          child: Icon(
+                            Icons.close_rounded,
+                            color: Colors.white,
+                            size: sw * 0.040,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+
+                // ── Body ────────────────────────────────────────────────
+                Container(
+                  color: Colors.white,
+                  padding: EdgeInsets.fromLTRB(
+                    sw * 0.050,
+                    sh * 0.026,
+                    sw * 0.050,
+                    sw * 0.050,
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      // ── Date Row ──────────────────────────────────────
+                      _DialogRow(
+                        label: 'Date',
+                        sw: sw,
+                        child: GestureDetector(
+                          onTap: () async {
+                            final picked = await showDatePicker(
+                              context: ctx,
+                              initialDate: DateTime.now(),
+                              firstDate: DateTime(2020),
+                              lastDate: DateTime(2035),
+                            );
+                            if (picked != null) {
+                              setDlgState(() {
+                                selectedDate =
+                                    '${picked.day.toString().padLeft(2, '0')}-'
+                                    '${picked.month.toString().padLeft(2, '0')}-'
+                                    '${picked.year}';
+                              });
+                            }
+                          },
+                          child: _DialogField(
+                            sw: sw,
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    selectedDate,
+                                    style: TextStyle(
+                                      fontSize: sw * 0.036,
+                                      color: AppColors.textDark,
+                                    ),
+                                  ),
+                                ),
+                                Icon(
+                                  Icons.calendar_today_rounded,
+                                  color: AppColors.primaryLight,
+                                  size: sw * 0.040,
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                      SizedBox(height: sh * 0.018),
+
+                      // ── Pay Account Row ───────────────────────────────
+                      _DialogRow(
+                        label: 'Pay account',
+                        sw: sw,
+                        child: _DialogField(
+                          sw: sw,
+                          child: DropdownButtonHideUnderline(
+                            child: DropdownButton<Map<String, dynamic>>(
+                              value: selectedAccount,
+                              isExpanded: true,
+                              hint: Text(
+                                isLoadingAccounts ? 'Loading...' : 'Select Option',
+                                style: TextStyle(
+                                  fontSize: sw * 0.036,
+                                  color: AppColors.textLight,
+                                ),
+                              ),
+                              icon: const Icon(
+                                Icons.keyboard_arrow_down_rounded,
+                                color: AppColors.primaryLight,
+                              ),
+                              items: accounts
+                                  .map(
+                                    (a) => DropdownMenuItem(
+                                      value: a,
+                                      child: Text(
+                                        a['name']?.toString() ?? '',
+                                        style: TextStyle(
+                                          fontSize: sw * 0.036,
+                                          color: AppColors.textDark,
+                                        ),
+                                        overflow: TextOverflow.ellipsis,
+                                        maxLines: 1,
+                                        softWrap: false,
+                                      ),
+                                    ),
+                                  )
+                                  .toList(),
+                              onChanged: isLoadingAccounts
+                                  ? null
+                                  : (v) => setDlgState(() => selectedAccount = v),
+                            ),
+                          ),
+                        ),
+                      ),
+                      SizedBox(height: sh * 0.030),
+
+                      // ── Save Button ───────────────────────────────────
+                      SizedBox(
+                        width: double.infinity,
+                        child: ElevatedButton(
+                          onPressed: selectedAccount == null
+                              ? null
+                              : () async {
+                                  Navigator.of(ctx).pop();
+                                  await _submitChequeReceive(
+                                    record.id,
+                                    selectedAccount!['id']?.toString() ?? '',
+                                    selectedDate,
+                                  );
+                                },
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: AppColors.primaryLight,
+                            disabledBackgroundColor: AppColors.border,
+                            elevation: 0,
+                            padding: EdgeInsets.symmetric(vertical: sh * 0.018),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(sw * 0.026),
+                            ),
+                          ),
+                          child: Text(
+                            'SAVE',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontSize: sw * 0.038,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: 1.2,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     final sw = MediaQuery.of(context).size.width;
     final sh = MediaQuery.of(context).size.height;
 
+    if (_isLoading) {
+      return const Scaffold(
+        backgroundColor: AppColors.bg,
+        body: Center(
+          child: CircularProgressIndicator(color: AppColors.primaryLight),
+        ),
+      );
+    }
+
+    if (_errorMsg != null) {
+      return Scaffold(
+        backgroundColor: AppColors.bg,
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24.0),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text(
+                  _errorMsg!,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: AppColors.red, fontSize: 14, fontWeight: FontWeight.w600),
+                ),
+                const SizedBox(height: 12),
+                ElevatedButton(
+                  onPressed: _fetchChequeReceived,
+                  style: ElevatedButton.styleFrom(backgroundColor: AppColors.primaryLight),
+                  child: const Text('Retry', style: TextStyle(color: Colors.white)),
+                )
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
     return Scaffold(
       backgroundColor: AppColors.bg,
-      body: ListView.separated(
-        padding: EdgeInsets.symmetric(
-          horizontal: sw * 0.040,
-          vertical: sh * 0.018,
-        ),
-        itemCount: _records.length,
-        separatorBuilder: (_, _) => SizedBox(height: sh * 0.016),
-        itemBuilder: (_, i) => _ChequeCard(
-          record: _records[i],
-          onApprove: (remarks) async {
-            await showChequeDialog(
-              context: context,
-              record: _records[i],
-              remarks: remarks,
-              onSaved: () {
-                // ── Navigate to Cheque Issue page after save ──
-                Navigator.of(context).pushNamed('/cheque-issue');
-                // OR: Navigator.of(context).push(
-                //   MaterialPageRoute(builder: (_) => const ChequeIssuePage()),
-                // );
-              },
-            );
-          },
-          onReject: (remarks) {
-            // TODO: handle reject
-          },
-        ),
+      body: RefreshIndicator(
+        onRefresh: _fetchChequeReceived,
+        color: AppColors.primaryLight,
+        child: _records.isEmpty
+            ? const Center(
+                child: Text('No cheque received records found', style: TextStyle(color: AppColors.textMid, fontSize: 14)),
+              )
+            : ListView.separated(
+                padding: EdgeInsets.symmetric(
+                  horizontal: sw * 0.040,
+                  vertical: sh * 0.018,
+                ),
+                itemCount: _records.length,
+                separatorBuilder: (_, _) => SizedBox(height: sh * 0.016),
+                itemBuilder: (_, i) => _ChequeCard(
+                  record: _records[i],
+                  onApprove: (remarks) async {
+                    await _showReceiveChequeDialog(_records[i], remarks);
+                  },
+                  onReject: (remarks) {
+                    // TODO: handle reject
+                  },
+                ),
+              ),
       ),
     );
   }

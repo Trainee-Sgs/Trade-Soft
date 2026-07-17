@@ -1,11 +1,18 @@
+import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
+import 'package:excel/excel.dart' hide Border;
+import 'package:pdf/widgets.dart' as pw;
+import 'package:pdf/pdf.dart';
+import 'package:share_plus/share_plus.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:trade_soft/shared_preference.dart';
 
-// ══════════════════════════════════════════════════════════════════════════════
+// ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═  
 //  CUSTOMER STATEMENT PAGE
-// ══════════════════════════════════════════════════════════════════════════════
+// ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═  
 
 class _AppColors {
   static const primary = Color(0xFF0D2B4E);
@@ -128,7 +135,8 @@ class _CustomerStatementReport {
 
 // ── Page ──────────────────────────────────────────────────────────────────────
 class CustomerStatementPage extends StatefulWidget {
-  const CustomerStatementPage({super.key});
+  final VoidCallback? onBack;
+  const CustomerStatementPage({super.key, this.onBack});
   @override
   State<CustomerStatementPage> createState() => _CustomerStatementPageState();
 }
@@ -719,101 +727,11 @@ class _CustomerStatementPageState extends State<CustomerStatementPage> {
   }
 
   Widget _buildPaginationRow(int totalItems) {
-    final int totalPages = (totalItems / _pageSize).ceil();
-    final int displayPage = totalPages == 0 ? 0 : _currentPage + 1;
-
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 14),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Text(
-            'Showing '
-            '${totalItems == 0 ? 0 : _currentPage * _pageSize + 1}'
-            ' - '
-            '${(_currentPage * _pageSize + _pageSize) < totalItems ? (_currentPage * _pageSize + _pageSize) : totalItems}'
-            ' of $totalItems',
-            style: const TextStyle(
-              fontSize: 11.5,
-              color: _AppColors.textMid,
-              fontWeight: FontWeight.w500,
-            ),
-          ),
-          Row(
-            children: [
-              IconButton(
-                icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 13),
-                onPressed: _currentPage > 0
-                    ? () => setState(() => _currentPage--)
-                    : null,
-                style: IconButton.styleFrom(
-                  foregroundColor: _AppColors.primaryLight,
-                  disabledForegroundColor: _AppColors.textLight,
-                  padding: const EdgeInsets.all(6),
-                ),
-              ),
-              const SizedBox(width: 4),
-              Text(
-                '$displayPage / ${totalPages == 0 ? 1 : totalPages}',
-                style: const TextStyle(
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.bold,
-                  color: _AppColors.textDark,
-                ),
-              ),
-              const SizedBox(width: 4),
-              IconButton(
-                icon: const Icon(Icons.arrow_forward_ios_rounded, size: 13),
-                onPressed: (_currentPage + 1) * _pageSize < totalItems
-                    ? () => setState(() => _currentPage++)
-                    : null,
-                style: IconButton.styleFrom(
-                  foregroundColor: _AppColors.primaryLight,
-                  disabledForegroundColor: _AppColors.textLight,
-                  padding: const EdgeInsets.all(6),
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
+    return const SizedBox.shrink();
   }
 
-  // ── Back Bar ───────────────────────────────────────────────────────────────
-  Widget _backBar() => Container(
-    color: Colors.white,
-    padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
-    child: Row(
-      children: [
-        IconButton(
-          icon: const Icon(
-            Icons.arrow_back_ios_new_rounded,
-            size: 18,
-            color: _AppColors.primary,
-          ),
-          onPressed: () => setState(() => _showList = false),
-        ),
-        Expanded(
-          child: Center(
-            child: Padding(
-              padding: const EdgeInsets.only(right: 48.0),
-              child: const Text(
-                'Statement',
-                style: TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w700,
-                  color: _AppColors.textDark,
-                ),
-              ),
-            ),
-          ),
-        ),
-      ],
-    ),
-  );
+  Widget _backBar() => const SizedBox.shrink();
 
-  // ── VIEW LIST Body ─────────────────────────────────────────────────────────
   Widget _viewListBody() {
     final sw = MediaQuery.of(context).size.width;
     final sh = MediaQuery.of(context).size.height;
@@ -848,261 +766,289 @@ class _CustomerStatementPageState extends State<CustomerStatementPage> {
     final list = q.isEmpty
         ? rawList
         : rawList
-              .where(
-                (r) =>
-                    r.particulars.toLowerCase().contains(q) ||
-                    r.transType.toLowerCase().contains(q) ||
-                    r.ref.toLowerCase().contains(q),
-              )
-              .toList();
+            .where(
+              (r) =>
+                  r.particulars.toLowerCase().contains(q) ||
+                  r.transType.toLowerCase().contains(q) ||
+                  r.ref.toLowerCase().contains(q),
+            )
+            .toList();
 
-    int startIndex = _currentPage * _pageSize;
-    if (startIndex >= list.length) {
-      _currentPage = 0;
-      startIndex = 0;
-    }
-    final endIndex = (startIndex + _pageSize) < list.length
-        ? (startIndex + _pageSize)
-        : list.length;
-    final pageList = list.isEmpty
-        ? <_StatementItem>[]
-        : list.sublist(startIndex, endIndex);
+    final pageList = list;
 
-    return SingleChildScrollView(
+    return Column(
       key: const ValueKey('viewList'),
-      physics: const BouncingScrollPhysics(),
-      child: Column(
-        children: [
-          // ── Back button bar ──
-          _backBar(),
-          const Divider(height: 1, thickness: 1, color: _AppColors.border),
+      children: [
+        const Divider(height: 1, thickness: 1, color: _AppColors.border),
 
-          // ── Search bar ──
-          Container(
-            color: Colors.white,
-            padding: EdgeInsets.fromLTRB(
-              sw * 0.035,
-              sh * 0.012,
-              sw * 0.035,
-              sh * 0.012,
+        // ── Search bar ──
+        Container(
+          color: Colors.white,
+          padding: EdgeInsets.fromLTRB(
+            sw * 0.035,
+            sh * 0.012,
+            sw * 0.035,
+            sh * 0.012,
+          ),
+          child: Container(
+            height: sh * 0.045,
+            decoration: BoxDecoration(
+              color: _AppColors.bg,
+              borderRadius: BorderRadius.circular(sw * 0.022),
+              border: Border.all(color: _AppColors.border),
             ),
-            child: Container(
-              height: sh * 0.045,
-              decoration: BoxDecoration(
-                color: _AppColors.bg,
-                borderRadius: BorderRadius.circular(sw * 0.022),
-                border: Border.all(color: _AppColors.border),
+            child: TextField(
+              controller: _searchCtrl,
+              onChanged: (v) => setState(() {
+                _query = v;
+                _currentPage = 0;
+              }),
+              style: TextStyle(
+                fontSize: sw * 0.033,
+                color: _AppColors.textDark,
               ),
-              child: TextField(
-                controller: _searchCtrl,
-                onChanged: (v) => setState(() {
-                  _query = v;
-                  _currentPage = 0;
-                }),
-                style: TextStyle(
-                  fontSize: sw * 0.033,
-                  color: _AppColors.textDark,
+              decoration: InputDecoration(
+                hintText: 'Search particulars, type, ref...',
+                hintStyle: TextStyle(
+                  color: _AppColors.textLight,
+                  fontSize: sw * 0.030,
                 ),
-                decoration: InputDecoration(
-                  hintText: 'Search particulars, type, ref...',
-                  hintStyle: TextStyle(
-                    color: _AppColors.textLight,
-                    fontSize: sw * 0.030,
-                  ),
-                  prefixIcon: Icon(
-                    Icons.search_rounded,
-                    size: sw * 0.042,
-                    color: _AppColors.textLight,
-                  ),
-                  suffixIcon: _query.isNotEmpty
-                      ? GestureDetector(
-                          onTap: () => setState(() {
-                            _searchCtrl.clear();
-                            _query = '';
-                            _currentPage = 0;
-                          }),
-                          child: Icon(
-                            Icons.close_rounded,
-                            size: sw * 0.038,
-                            color: _AppColors.textLight,
-                          ),
-                        )
-                      : null,
-                  border: InputBorder.none,
-                  contentPadding: const EdgeInsets.symmetric(vertical: 10),
+                prefixIcon: Icon(
+                  Icons.search_rounded,
+                  size: sw * 0.042,
+                  color: _AppColors.textLight,
                 ),
+                suffixIcon: _query.isNotEmpty
+                    ? GestureDetector(
+                        onTap: () => setState(() {
+                          _searchCtrl.clear();
+                          _query = '';
+                          _currentPage = 0;
+                        }),
+                        child: Icon(
+                          Icons.close_rounded,
+                          size: sw * 0.038,
+                          color: _AppColors.textLight,
+                        ),
+                      )
+                    : null,
+                border: InputBorder.none,
+                contentPadding: const EdgeInsets.symmetric(vertical: 10),
               ),
             ),
           ),
+        ),
+        Container(
+          color: Colors.white,
+          padding: EdgeInsets.fromLTRB(sw * 0.040, 0, sw * 0.040, sh * 0.010),
+          child: Row(
+            children: [
+              Text(
+                '${list.length} record${list.length == 1 ? '' : 's'}',
+                style: TextStyle(
+                  fontSize: sw * 0.030,
+                  color: _AppColors.textLight,
+                ),
+              ),
+            ],
+          ),
+        ),
+        _buildCustomerHeaderCard(sw, sh),
+        if (_report != null)
           Container(
             color: Colors.white,
-            padding: EdgeInsets.fromLTRB(sw * 0.040, 0, sw * 0.040, sh * 0.010),
+            padding: EdgeInsets.fromLTRB(sw * 0.040, 0, sw * 0.040, sh * 0.016),
             child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(
-                  '${list.length} record${list.length == 1 ? '' : 's'}',
-                  style: TextStyle(
-                    fontSize: sw * 0.030,
-                    color: _AppColors.textLight,
-                  ),
+                summaryItem(
+                  'OPENING',
+                  _report!.openingBalance,
+                  _AppColors.primaryLight,
+                ),
+                summaryItem('DEBIT', _report!.totalDebit, _AppColors.red),
+                summaryItem('CREDIT', _report!.totalCredit, _AppColors.green),
+                summaryItem(
+                  'CLOSING',
+                  _report!.closingBalance,
+                  _AppColors.primary,
                 ),
               ],
             ),
           ),
-          if (_report != null)
-            Container(
-              color: Colors.white,
-              padding: EdgeInsets.fromLTRB(sw * 0.040, 0, sw * 0.040, sh * 0.016),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  summaryItem(
-                    'OPENING',
-                    _report!.openingBalance,
-                    _AppColors.primaryLight,
-                  ),
-                  summaryItem('DEBIT', _report!.totalDebit, _AppColors.red),
-                  summaryItem('CREDIT', _report!.totalCredit, _AppColors.green),
-                  summaryItem(
-                    'CLOSING',
-                    _report!.closingBalance,
-                    _AppColors.primary,
-                  ),
-                ],
-              ),
-            ),
-          const Divider(height: 1, thickness: 1, color: _AppColors.border),
+        const Divider(height: 1, thickness: 1, color: _AppColors.border),
 
-          list.isEmpty
+        Expanded(
+          child: list.isEmpty
               ? Padding(
                   padding: const EdgeInsets.symmetric(vertical: 40),
                   child: Center(
                     child: Text(
-                      'No records found',
+                      'No customer statement records found',
                       style: TextStyle(
-                        fontSize: sw * 0.034,
+                        fontSize: 13,
                         color: _AppColors.textLight,
                       ),
                     ),
                   ),
                 )
-              : Column(
-                  children: [
-                    SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      physics: const BouncingScrollPhysics(),
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(14, 14, 14, 10),
-                        child: Container(
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.circular(8),
-                            border: Border.all(color: _AppColors.border),
-                            boxShadow: [
-                              BoxShadow(
-                                color: Colors.black.withOpacity(0.04),
-                                blurRadius: 6,
-                                offset: const Offset(0, 2),
-                              ),
-                            ],
-                          ),
-                          child: ClipRRect(
-                            borderRadius: BorderRadius.circular(8),
-                            child: Table(
-                              defaultColumnWidth: const FixedColumnWidth(
-                                110,
-                              ),
-                              columnWidths: const {
-                                0: FixedColumnWidth(90), // DATE
-                                1: FixedColumnWidth(90), // REF
-                                2: FixedColumnWidth(90), // TYPE
-                                3: FixedColumnWidth(140), // PARTICULARS
-                                4: FixedColumnWidth(90), // DEBIT
-                                5: FixedColumnWidth(90), // CREDIT
-                                6: FixedColumnWidth(100), // BALANCE
-                              },
-                              border: TableBorder(
-                                horizontalInside: BorderSide(
-                                  color: _AppColors.border,
-                                  width: 1,
-                                ),
-                                verticalInside: BorderSide(
-                                  color: _AppColors.border,
-                                  width: 1,
-                                ),
-                              ),
-                              children: [
-                                // ── Header ──
-                                TableRow(
-                                  decoration: const BoxDecoration(
-                                    color: _AppColors.primary,
-                                  ),
-                                  children: [
-                                    _buildHeaderCell('DATE'),
-                                    _buildHeaderCell('REF'),
-                                    _buildHeaderCell('TYPE'),
-                                    _buildHeaderCell('PARTICULARS'),
-                                    _buildHeaderCell(
-                                      'DEBIT',
-                                      alignRight: true,
-                                    ),
-                                    _buildHeaderCell(
-                                      'CREDIT',
-                                      alignRight: true,
-                                    ),
-                                    _buildHeaderCell(
-                                      'BALANCE',
-                                      alignRight: true,
-                                    ),
-                                  ],
-                                ),
-                                // ── Data Rows ──
-                                for (int i = 0; i < pageList.length; i++)
+              : Padding(
+                  padding: const EdgeInsets.fromLTRB(14, 14, 14, 10),
+                  child: Container(
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: _AppColors.border),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withOpacity(0.04),
+                          blurRadius: 6,
+                          offset: const Offset(0, 2),
+                        ),
+                      ],
+                    ),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(8),
+                      child: SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        physics: const BouncingScrollPhysics(),
+                        child: SizedBox(
+                          width: sw > 770 ? sw - 28 : 770,
+                          child: Column(
+                            children: [
+                              Table(
+                                defaultColumnWidth: const FixedColumnWidth(110),
+                                columnWidths: const {
+                                  0: FixedColumnWidth(90), // DATE
+                                  1: FixedColumnWidth(90), // REF
+                                  2: FixedColumnWidth(90), // TYPE
+                                  3: FixedColumnWidth(140), // PARTICULARS
+                                  4: FixedColumnWidth(90), // DEBIT
+                                  5: FixedColumnWidth(90), // CREDIT
+                                  6: FixedColumnWidth(100), // BALANCE
+                                },
+                                children: [
                                   TableRow(
-                                    decoration: BoxDecoration(
-                                      color: i % 2 == 0
-                                          ? Colors.white
-                                          : const Color(0xFFF8FAFC),
+                                    decoration: const BoxDecoration(
+                                      color: _AppColors.primary,
                                     ),
                                     children: [
-                                      _buildDataCell(pageList[i].date),
-                                      _buildDataCell(pageList[i].ref),
-                                      _buildDataCell(pageList[i].transType),
-                                      _buildDataCell(
-                                        pageList[i].particulars,
-                                        isBold: true,
-                                      ),
-                                      _buildDataCell(
-                                        pageList[i].debit == 0
-                                            ? ''
-                                            : _fmtAmt(pageList[i].debit),
+                                      _buildHeaderCell('DATE'),
+                                      _buildHeaderCell('REF'),
+                                      _buildHeaderCell('TYPE'),
+                                      _buildHeaderCell('PARTICULARS'),
+                                      _buildHeaderCell(
+                                        'DEBIT',
                                         alignRight: true,
                                       ),
-                                      _buildDataCell(
-                                        pageList[i].credit == 0
-                                            ? ''
-                                            : _fmtAmt(pageList[i].credit),
+                                      _buildHeaderCell(
+                                        'CREDIT',
                                         alignRight: true,
                                       ),
-                                      _buildDataCell(
-                                        _fmtAmt(pageList[i].balance),
+                                      _buildHeaderCell(
+                                        'BALANCE',
                                         alignRight: true,
-                                        color: _AppColors.primary,
                                       ),
                                     ],
                                   ),
-                              ],
-                            ),
+                                ],
+                              ),
+                              Expanded(
+                                child: SingleChildScrollView(
+                                  scrollDirection: Axis.vertical,
+                                  physics: const BouncingScrollPhysics(),
+                                  child: Table(
+                                    defaultColumnWidth: const FixedColumnWidth(110),
+                                    columnWidths: const {
+                                      0: FixedColumnWidth(90), // DATE
+                                      1: FixedColumnWidth(90), // REF
+                                      2: FixedColumnWidth(90), // TYPE
+                                      3: FixedColumnWidth(140), // PARTICULARS
+                                      4: FixedColumnWidth(90), // DEBIT
+                                      5: FixedColumnWidth(90), // CREDIT
+                                      6: FixedColumnWidth(100), // BALANCE
+                                    },
+                                    border: TableBorder(
+                                      horizontalInside: BorderSide(
+                                        color: _AppColors.border,
+                                        width: 1,
+                                      ),
+                                      verticalInside: BorderSide(
+                                        color: _AppColors.border,
+                                        width: 1,
+                                      ),
+                                    ),
+                                    children: [
+                                      TableRow(
+                                        decoration: const BoxDecoration(
+                                          color: Color(0xFFF8FAFC),
+                                        ),
+                                        children: [
+                                          _buildDataCell(''),
+                                          _buildDataCell(''),
+                                          _buildDataCell(''),
+                                          _buildDataCell(
+                                            'Opening Balance',
+                                            isBold: true,
+                                          ),
+                                          _buildDataCell(''),
+                                          _buildDataCell(''),
+                                          _buildDataCell(
+                                            _fmtAmt(_report!.openingBalance),
+                                            alignRight: true,
+                                            color: _AppColors.primary,
+                                          ),
+                                        ],
+                                      ),
+                                      for (int i = 0; i < pageList.length; i++)
+                                        TableRow(
+                                          decoration: BoxDecoration(
+                                            color: i % 2 == 0
+                                                ? Colors.white
+                                                : const Color(0xFFF8FAFC),
+                                          ),
+                                          children: [
+                                            _buildDataCell(pageList[i].date),
+                                            _buildDataCell(pageList[i].ref),
+                                            _buildDataCell(pageList[i].transType),
+                                            _buildDataCell(
+                                              pageList[i].particulars,
+                                              isBold: true,
+                                            ),
+                                            _buildDataCell(
+                                              pageList[i].debit == 0
+                                                  ? ''
+                                                  : _fmtAmt(pageList[i].debit),
+                                              alignRight: true,
+                                            ),
+                                            _buildDataCell(
+                                              pageList[i].credit == 0
+                                                  ? ''
+                                                  : _fmtAmt(pageList[i].credit),
+                                              alignRight: true,
+                                            ),
+                                            _buildDataCell(
+                                              _fmtAmt(pageList[i].balance),
+                                              alignRight: true,
+                                              color: _AppColors.primary,
+                                            ),
+                                          ],
+                                        ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                       ),
                     ),
-                    _buildTotalRow(),
-                    _buildPaginationRow(list.length),
-                  ],
+                  ),
                 ),
-        ],
-      ),
+        ),
+        const Divider(height: 1, thickness: 1, color: _AppColors.border),
+        _buildTotalRow(),
+      ],
     );
   }
 
@@ -1111,6 +1057,42 @@ class _CustomerStatementPageState extends State<CustomerStatementPage> {
     return Scaffold(
       backgroundColor: _AppColors.bg,
       resizeToAvoidBottomInset: true,
+      appBar: AppBar(
+        backgroundColor: _AppColors.primary,
+        elevation: 0,
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back_ios_new_rounded, color: Colors.white, size: 20),
+          onPressed: () {
+            if (_showList) {
+              setState(() {
+                _showList = false;
+              });
+            } else {
+              widget.onBack?.call();
+            }
+          },
+        ),
+        title: Text(
+          _showList ? 'Statement' : 'Customer Statement',
+          style: const TextStyle(
+            color: Colors.white,
+            fontSize: 16,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        actions: _showList ? [
+          IconButton(
+            icon: const Icon(Icons.share, color: Colors.white, size: 20),
+            onPressed: _shareExcel,
+            tooltip: 'Share Excel',
+          ),
+          IconButton(
+            icon: const Icon(Icons.picture_as_pdf, color: Colors.white, size: 20),
+            onPressed: _sharePdf,
+            tooltip: 'Share PDF',
+          ),
+        ] : null,
+      ),
       body: SafeArea(
         top: false,
         child: AnimatedSwitcher(
@@ -1127,5 +1109,205 @@ class _CustomerStatementPageState extends State<CustomerStatementPage> {
       ),
     );
   }
-}
 
+  Widget _buildCustomerHeaderCard(double sw, double sh) {
+    if (_selectedCustomer == null) return const SizedBox.shrink();
+    return Container(
+      width: double.infinity,
+      margin: EdgeInsets.symmetric(horizontal: sw * 0.040, vertical: sh * 0.010),
+      padding: EdgeInsets.all(sw * 0.035),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: _AppColors.border),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.02),
+            blurRadius: 4,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            _selectedCustomer!.name,
+            style: TextStyle(
+              fontSize: sw * 0.038,
+              fontWeight: FontWeight.bold,
+              color: _AppColors.textDark,
+            ),
+          ),
+          if (_selectedCustomer!.mobile.isNotEmpty) ...[
+            SizedBox(height: sh * 0.005),
+            Row(
+              children: [
+                Icon(Icons.phone, size: sw * 0.035, color: _AppColors.textMid),
+                SizedBox(width: sw * 0.015),
+                Text(
+                  _selectedCustomer!.mobile,
+                  style: TextStyle(
+                    fontSize: sw * 0.032,
+                    color: _AppColors.textMid,
+                  ),
+                ),
+              ],
+            ),
+          ],
+          if (_selectedCustomer!.address.isNotEmpty) ...[
+            SizedBox(height: sh * 0.005),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(Icons.location_on, size: sw * 0.035, color: _AppColors.textMid),
+                SizedBox(width: sw * 0.015),
+                Expanded(
+                  child: Text(
+                    _selectedCustomer!.address,
+                    style: TextStyle(
+                      fontSize: sw * 0.032,
+                      color: _AppColors.textMid,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Future<void> _shareExcel() async {
+    try {
+      final dir = await getTemporaryDirectory();
+      final list = _report?.data ?? [];
+
+      var excel = Excel.createExcel();
+      Sheet sheetObject = excel['Sheet1'];
+
+      sheetObject.appendRow([
+        TextCellValue('Date'),
+        TextCellValue('Ref'),
+        TextCellValue('Type'),
+        TextCellValue('Particulars'),
+        TextCellValue('Debit'),
+        TextCellValue('Credit'),
+        TextCellValue('Balance'),
+      ]);
+
+      sheetObject.appendRow([
+        TextCellValue(''),
+        TextCellValue(''),
+        TextCellValue(''),
+        TextCellValue('Opening Balance'),
+        TextCellValue(''),
+        TextCellValue(''),
+        DoubleCellValue(_report?.openingBalance ?? 0.0),
+      ]);
+
+      for (int i = 0; i < list.length; i++) {
+        final item = list[i];
+        sheetObject.appendRow([
+          TextCellValue(item.date),
+          TextCellValue(item.ref),
+          TextCellValue(item.transType),
+          TextCellValue(item.particulars),
+          DoubleCellValue(item.debit),
+          DoubleCellValue(item.credit),
+          DoubleCellValue(item.balance),
+        ]);
+      }
+
+      sheetObject.appendRow([
+        TextCellValue(''),
+        TextCellValue(''),
+        TextCellValue(''),
+        TextCellValue('TOTAL'),
+        DoubleCellValue(_report?.totalDebit ?? 0.0),
+        DoubleCellValue(_report?.totalCredit ?? 0.0),
+        DoubleCellValue(_report?.closingBalance ?? 0.0),
+      ]);
+
+      var fileBytes = excel.save();
+      final file = File('${dir.path}/customer_statement_report.xlsx');
+      await file.writeAsBytes(fileBytes!);
+
+      await Share.shareXFiles([XFile(file.path, mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')], subject: 'Customer Statement Report');
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Error sharing Excel: $e')));
+      }
+    }
+  }
+
+  Future<void> _sharePdf() async {
+    try {
+      final dir = await getTemporaryDirectory();
+      final list = _report?.data ?? [];
+
+      final pdf = pw.Document();
+
+      pdf.addPage(
+        pw.MultiPage(
+          pageFormat: PdfPageFormat.a4,
+          build: (context) => [
+            pw.Header(
+              level: 0,
+              child: pw.Text('Customer Statement Report', style: pw.TextStyle(fontSize: 18, fontWeight: pw.FontWeight.bold)),
+            ),
+            pw.TableHelper.fromTextArray(
+              context: context,
+              headers: ['Date', 'Ref', 'Type', 'Particulars', 'Debit', 'Credit', 'Balance'],
+              data: [
+                [
+                  '',
+                  '',
+                  '',
+                  'Opening Balance',
+                  '',
+                  '',
+                  'Rs. ${(_report?.openingBalance ?? 0.0).toStringAsFixed(2)}',
+                ],
+                ...List<List<dynamic>>.generate(
+                  list.length,
+                  (index) => [
+                    list[index].date,
+                    list[index].ref,
+                    list[index].transType,
+                    list[index].particulars,
+                    list[index].debit == 0 ? '' : 'Rs. ${list[index].debit.toStringAsFixed(2)}',
+                    list[index].credit == 0 ? '' : 'Rs. ${list[index].credit.toStringAsFixed(2)}',
+                    'Rs. ${list[index].balance.toStringAsFixed(2)}',
+                  ],
+                ),
+              ],
+            ),
+            pw.SizedBox(height: 20),
+            pw.Align(
+              alignment: pw.Alignment.centerRight,
+              child: pw.Column(
+                crossAxisAlignment: pw.CrossAxisAlignment.end,
+                children: [
+                  pw.Text('Total Debit: Rs. ${(_report?.totalDebit ?? 0.0).toStringAsFixed(2)}', style: pw.TextStyle(fontWeight: pw.FontWeight.bold)),
+                  pw.Text('Total Credit: Rs. ${(_report?.totalCredit ?? 0.0).toStringAsFixed(2)}', style: pw.TextStyle(fontWeight: pw.FontWeight.bold)),
+                  pw.Text('Closing Balance: Rs. ${(_report?.closingBalance ?? 0.0).toStringAsFixed(2)}', style: pw.TextStyle(fontWeight: pw.FontWeight.bold)),
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
+
+      final file = File('${dir.path}/customer_statement_report.pdf');
+      await file.writeAsBytes(await pdf.save());
+
+      await Share.shareXFiles([XFile(file.path, mimeType: 'application/pdf')], subject: 'Customer Statement Report');
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Error sharing PDF: $e')));
+      }
+    }
+  }
+}

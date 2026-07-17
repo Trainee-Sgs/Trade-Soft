@@ -377,12 +377,12 @@ class _MainScaffoldState extends State<MainScaffold> {
           },
         );
       case 'Customer Balance':        return const CustomerBalancePage();
-      case 'Customer Balance Datewise': return const CustomerBalanceDatewisePage();
-      case 'Customer Balance Detail': return const CustomerBalanceDetailPage();
-      case 'Customer Agewise':        return const CustomerAgewisePage();
+      case 'Customer Balance Datewise': return CustomerBalanceDatewisePage(onBack: _onBack);
+      case 'Customer Balance Detail': return CustomerBalanceDetailPage(onBack: _onBack);
+      case 'Customer Agewise':        return CustomerAgewisePage(onBack: _onBack);
       case 'Supplier Balance':        return const SupplierBalancePage();
       case 'Supplier Statement':      return const SupplierStatementPage();
-      case 'Customer Statement':      return const CustomerStatementPage();
+      case 'Customer Statement':      return CustomerStatementPage(onBack: _onBack);
       case 'Ledger Statement':        return const LedgerStatementPage();
       case 'Product Wise Sales':      return const ProductWiseSalesPage();
       case 'Datewise Sales Report':   return const DatewiseSalesPage();
@@ -451,7 +451,13 @@ class _MainScaffoldState extends State<MainScaffold> {
         backgroundColor: const Color(0xFFF0F4F8),
         extendBody: true,
 
-        appBar: (_currentPage == 'Sales' || _currentPage == 'Purchase' || _currentPage == 'Dashboard')
+        appBar: (_currentPage == 'Sales' ||
+                _currentPage == 'Purchase' ||
+                _currentPage == 'Dashboard' ||
+                _currentPage == 'Customer Balance Datewise' ||
+                _currentPage == 'Customer Balance Detail' ||
+                _currentPage == 'Customer Agewise' ||
+                _currentPage == 'Customer Statement')
             ? null
             : AppBar(
           leading: _isDrawerPage

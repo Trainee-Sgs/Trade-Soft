@@ -1,4 +1,10 @@
 import 'dart:async';
+import 'package:excel/excel.dart' hide Border;
+import 'package:pdf/widgets.dart' as pw;
+import 'package:pdf/pdf.dart';
+import 'package:share_plus/share_plus.dart';
+import 'package:path_provider/path_provider.dart';
+import 'dart:io';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
@@ -416,7 +422,7 @@ class _SupplierBalancePageState extends State<SupplierBalancePage> {
       startIndex = 0;
     }
     final endIndex = (startIndex + _pageSize) < list.length ? (startIndex + _pageSize) : list.length;
-    final pageList = list.isEmpty ? <_SupplierBalanceItem>[] : list.sublist(startIndex, endIndex);
+    final pageList = list.isEmpty ? <_SupplierBalanceItem>[] : list;
 
     return SingleChildScrollView(
       key: const ValueKey('viewList'),

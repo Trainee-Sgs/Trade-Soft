@@ -1,4 +1,10 @@
 import 'dart:convert';
+import 'package:excel/excel.dart' hide Border;
+import 'package:pdf/widgets.dart' as pw;
+import 'package:pdf/pdf.dart';
+import 'package:share_plus/share_plus.dart';
+import 'package:path_provider/path_provider.dart';
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:trade_soft/shared_preference.dart';
@@ -367,7 +373,7 @@ class _BillWiseGrnPageState extends State<BillWiseGrnPage> {
 
     final start     = _currentPage * _pageSize;
     final end       = (start + _pageSize).clamp(0, filtered.length);
-    final pageData  = filtered.sublist(start, end);
+    final pageData  = filtered;
     final totalRows = _report?.totalRows ?? 0;
 
     return Column(

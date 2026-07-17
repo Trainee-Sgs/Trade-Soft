@@ -1,4 +1,7 @@
 import 'dart:convert';
+import 'package:excel/excel.dart' hide Border;
+import 'package:pdf/widgets.dart' as pw;
+import 'package:pdf/pdf.dart';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
@@ -410,7 +413,7 @@ class _GstSalesReportHsnWisePageState extends State<GstSalesReportHsnWisePage> {
 
     final startIdx = _currentPage * _pageSize;
     final endIdx   = (startIdx + _pageSize).clamp(0, filtered.length);
-    final pageList = filtered.isEmpty ? <_HsnItem>[] : filtered.sublist(startIdx, endIdx);
+    final pageList = filtered.isEmpty ? <_HsnItem>[] : filtered;
 
     final sumTaxable = filtered.fold(0.0, (a, b) => a + b.taxable);
     final sumCgst    = filtered.fold(0.0, (a, b) => a + b.cgst);

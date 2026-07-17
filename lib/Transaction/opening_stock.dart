@@ -91,7 +91,7 @@ class _OpeningStockPageState extends State<OpeningStockPage> {
   // 0 = ADD NEW  |  1 = VIEW LIST
   int _tab = 0;
   bool _isLoading = false;
-  final bool _isListLoading = false;
+  bool _isListLoading = false;
 
   // ── Form state ────────────────────────────────────────────────────────────
   DateTime _date = DateTime.now();
@@ -138,6 +138,7 @@ class _OpeningStockPageState extends State<OpeningStockPage> {
   void initState() {
     super.initState();
     _fetchStockLocations();
+    _fetchRecords();
   }
 
   @override
@@ -215,6 +216,63 @@ class _OpeningStockPageState extends State<OpeningStockPage> {
     }
   }
 
+  // ── Fetch Opening Stock Records (type 106) ─────────────────────────
+  Future<void> _fetchRecords() async {
+    setState(() => _isListLoading = true);
+    try {
+      final session = await SessionManager.getAll();
+      final cid      = session['cid']?.toString() ?? '';
+      final deviceId = session['device_id']?.toString() ?? '';
+      final lt       = session['lt']?.toString() ?? '';
+      final ln       = session['ln']?.toString() ?? '';
+
+      final response = await http.post(
+        Uri.parse('https://tradesoft.co.in/api/mobile/index.php'),
+        headers: {'Content-Type': 'application/x-www-form-urlencoded'},
+        body: {
+          'type': '106',
+          'cid': cid,
+          'device_id': deviceId,
+          'lt': lt,
+          'ln': ln,
+        },
+      ).timeout(const Duration(seconds: 15));
+
+      if (response.statusCode == 200) {
+        final json = jsonDecode(response.body);
+        if (json['error'] == false || json['error'] == 'false') {
+          final List dataList = json['data'] ?? [];
+          setState(() {
+            _records.clear();
+            _records.addAll(dataList.map((e) {
+              final dateStr = e['date']?.toString() ?? '';
+              String formattedDate = dateStr;
+              if (dateStr.contains('-')) {
+                final parts = dateStr.split('-');
+                if (parts.length == 3) {
+                  formattedDate = '${parts[2]}-${parts[1]}-${parts[0]}';
+                }
+              }
+              return _OpeningStockRecord(
+                id: int.tryParse(e['id']?.toString() ?? '0') ?? 0,
+                date: formattedDate,
+                productName: e['name']?.toString() ?? '',
+                locationName: e['sto_loc']?.toString() ?? '',
+                price: double.tryParse(e['price']?.toString() ?? '0') ?? 0.0,
+                qty: double.tryParse(e['qty']?.toString() ?? '0') ?? 0.0,
+                reference: e['refr']?.toString() ?? '',
+              );
+            }).toList());
+          });
+        }
+      }
+    } catch (e) {
+      debugPrint('Error fetching opening stock records: $e');
+    } finally {
+      setState(() => _isListLoading = false);
+    }
+  }
+
   // ── Product Search (type 57) ───────────────────────────────────────────────
   Future<void> _searchProducts(String query) async {
     final q = query.trim();
@@ -286,18 +344,19 @@ class _OpeningStockPageState extends State<OpeningStockPage> {
       final ln       = session['ln']?.toString() ?? '';
 
       final body = {
-        'type': '45',
+        'type': '76',
         'cid': cid,
-        'uid': uid,
-        'device_id': deviceId,
         'lt': lt,
         'ln': ln,
-        'date': _fmt(_date),
-        'location_id': _selectedLocationId,
-        'product_id': _selectedProduct?.id ?? '',
-        'price': _priceCtrl.text.trim(),
+        'device_id': deviceId,
+        'form': 'sm_main_form_56',
+        'uid': uid,
+        'date': '${_date.year}-${_date.month.toString().padLeft(2, '0')}-${_date.day.toString().padLeft(2, '0')}',
+        'name': _selectedProduct?.id ?? '',
         'qty': _qtyCtrl.text.trim(),
-        'reference': _refCtrl.text.trim(),
+        'sto_loc': _selectedLocationId,
+        'price': _priceCtrl.text.trim(),
+        'refr': _refCtrl.text.trim(),
       };
 
       debugPrint('[OpeningStock] Save request: $body');
@@ -888,17 +947,23 @@ class _OpeningStockPageState extends State<OpeningStockPage> {
         ),
         const Divider(height: 1, thickness: 1, color: _C.border),
         Expanded(
-          child: list.isEmpty
-              ? Center(
-                  child: Text(
-                    'No opening stock records found',
-                    style: TextStyle(
-                      fontSize: sw * 0.034,
-                      color: _C.textLight,
-                    ),
+          child: _isListLoading
+              ? const Center(
+                  child: CircularProgressIndicator(
+                    color: _C.primaryLight,
                   ),
                 )
-              : ListView.separated(
+              : list.isEmpty
+                  ? Center(
+                      child: Text(
+                        'No opening stock records found',
+                        style: TextStyle(
+                          fontSize: sw * 0.034,
+                          color: _C.textLight,
+                        ),
+                      ),
+                    )
+                  : ListView.separated(
                   padding: EdgeInsets.fromLTRB(
                     sw * 0.035,
                     sh * 0.015,
@@ -1015,7 +1080,7 @@ class _OpeningStockCard extends StatelessWidget {
                             ),
                           ),
                           Text(
-                            'Rs. ${(record.price * record.qty).toStringAsFixed(0)}',
+                            'Rs. ${record.price.toStringAsFixed(2)}',
                             style: TextStyle(
                               fontSize: sw * 0.038,
                               fontWeight: FontWeight.w800,
@@ -1069,7 +1134,7 @@ class _OpeningStockCard extends StatelessWidget {
                               borderRadius: BorderRadius.circular(sw * 0.010),
                             ),
                             child: Text(
-                              'Qty: ${record.qty.toStringAsFixed(0)} × ${record.price.toStringAsFixed(2)}',
+                              'Qty: ${record.qty.toStringAsFixed(0)}',
                               style: TextStyle(
                                 fontSize: sw * 0.026,
                                 fontWeight: FontWeight.w600,

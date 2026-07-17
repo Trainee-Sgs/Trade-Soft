@@ -1,4 +1,10 @@
 import 'dart:convert';
+import 'package:excel/excel.dart' hide Border;
+import 'package:pdf/widgets.dart' as pw;
+import 'package:pdf/pdf.dart';
+import 'package:share_plus/share_plus.dart';
+import 'package:path_provider/path_provider.dart';
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:trade_soft/shared_preference.dart';
@@ -607,7 +613,7 @@ class _StockBookBatchwisePageState extends State<StockBookBatchwisePage> {
       startIndex = 0;
     }
     final endIndex = (startIndex + _pageSize) < list.length ? (startIndex + _pageSize) : list.length;
-    final pageList = list.isEmpty ? <_StockBookBatchItem>[] : list.sublist(startIndex, endIndex);
+    final pageList = list.isEmpty ? <_StockBookBatchItem>[] : list;
 
     return SingleChildScrollView(
       key: const ValueKey('viewList'),
