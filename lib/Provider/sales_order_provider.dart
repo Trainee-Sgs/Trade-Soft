@@ -59,14 +59,37 @@ class ProductModel {
     this.tax = 0.0,
   });
 
-  factory ProductModel.fromJson(Map<String, dynamic> json) => ProductModel(
-    id: (json['id'] ?? '').toString(),
-    name: (json['name'] ?? json['pname'] ?? '').toString(),
-    category: (json['category'] ?? '').toString(),
-    basePrice: double.tryParse((json['price'] ?? '0').toString()) ?? 0,
-    stock: int.tryParse((json['stock'] ?? '0').toString()) ?? 0,
-    tax: double.tryParse((json['tax'] ?? '0').toString()) ?? 0,
-  );
+  factory ProductModel.fromJson(Map<String, dynamic> json) {
+    final rawId = (json['id'] ?? json['pid'] ?? '').toString().trim();
+    final pname = json['pname']?.toString().trim() ?? '';
+    final prodName = json['product_name']?.toString().trim() ?? '';
+    final itemName = json['item_name']?.toString().trim() ?? '';
+    final nameField = json['name']?.toString().trim() ?? '';
+
+    String chosenName = '';
+    if (pname.isNotEmpty && pname != 'null' && pname != rawId) {
+      chosenName = pname;
+    } else if (prodName.isNotEmpty && prodName != 'null' && prodName != rawId) {
+      chosenName = prodName;
+    } else if (itemName.isNotEmpty && itemName != 'null' && itemName != rawId) {
+      chosenName = itemName;
+    } else if (nameField.isNotEmpty && nameField != 'null' && nameField != rawId) {
+      chosenName = nameField;
+    } else if (pname.isNotEmpty && pname != 'null') {
+      chosenName = pname;
+    } else if (nameField.isNotEmpty && nameField != 'null') {
+      chosenName = nameField;
+    }
+
+    return ProductModel(
+      id: rawId,
+      name: chosenName.isNotEmpty ? chosenName : 'Product #$rawId',
+      category: (json['category'] ?? '').toString(),
+      basePrice: double.tryParse((json['price'] ?? json['rate'] ?? '0').toString()) ?? 0,
+      stock: int.tryParse((json['stock'] ?? '0').toString()) ?? 0,
+      tax: double.tryParse((json['tax'] ?? json['tax_per'] ?? '0').toString()) ?? 0,
+    );
+  }
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

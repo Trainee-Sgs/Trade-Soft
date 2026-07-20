@@ -9,6 +9,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:trade_soft/shared_preference.dart';
+import '../Services/report_export_service.dart';
 
 class _AppColors {
   static const primary      = Color(0xFF0D2B4E);
@@ -156,6 +157,34 @@ class _BillWisePurchasePageState extends State<BillWisePurchasePage> {
   void dispose() {
     _searchCtrl.dispose();
     super.dispose();
+  }
+
+  Future<void> _shareExcel() async {
+    if (_report == null) return;
+    await ReportExportService.shareExcel(
+      context: context,
+      title: 'Bill-wise Purchase Report',
+      fileName: 'bill_wise_purchase_report',
+      headers: ['INV NO', 'DATE', 'NAME', 'ITEM', 'PRICE', 'QTY', 'TAX %', 'CGST', 'SGST', 'TOTAL TAX', 'TOTAL'],
+      rows: _report!.items.map((i) => [
+        i.invNo, i.date, i.name, i.itemName.isEmpty ? '-' : i.itemName, i.price, i.qty, '${i.taxPer}%', i.cgst, i.sgst, i.totalTax, i.total
+      ]).toList(),
+      totalRow: ['', '', '', '', '', '', '', '', '', 'TOTAL', _report!.total],
+    );
+  }
+
+  Future<void> _sharePdf() async {
+    if (_report == null) return;
+    await ReportExportService.sharePdf(
+      context: context,
+      title: 'Bill-wise Purchase Report',
+      fileName: 'bill_wise_purchase_report',
+      headers: ['INV NO', 'DATE', 'NAME', 'ITEM', 'PRICE', 'QTY', 'TAX %', 'CGST', 'SGST', 'TOTAL TAX', 'TOTAL'],
+      rows: _report!.items.map((i) => [
+        i.invNo, i.date, i.name, i.itemName.isEmpty ? '-' : i.itemName, _fmtAmt(i.price), i.qty.toStringAsFixed(2), '${i.taxPer}%', _fmtAmt(i.cgst), _fmtAmt(i.sgst), _fmtAmt(i.totalTax), _fmtAmt(i.total)
+      ]).toList(),
+      totalRow: ['', '', '', '', '', '', '', '', '', 'TOTAL', _fmtAmt(_report!.total)],
+    );
   }
 
   String _apiDate(DateTime d) =>
@@ -471,16 +500,22 @@ class _BillWisePurchasePageState extends State<BillWisePurchasePage> {
                 onPressed: () => setState(() => _showList = false),
               ),
               const Expanded(
-                child: Center(
-                  child: Padding(
-                    padding: EdgeInsets.only(right: 48.0),
-                    child: Text('Bill-wise Purchase Reports',
-                        style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w800,
-                            color: _AppColors.textDark)),
-                  ),
-                ),
+                child: Text('Bill-wise Purchase Reports',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w800,
+                        color: _AppColors.textDark)),
+              ),
+              IconButton(
+                icon: const Icon(Icons.share, size: 20, color: _AppColors.primaryLight),
+                onPressed: _shareExcel,
+                tooltip: 'Share Excel',
+              ),
+              IconButton(
+                icon: const Icon(Icons.picture_as_pdf, size: 20, color: _AppColors.primaryLight),
+                onPressed: _sharePdf,
+                tooltip: 'Share PDF',
               ),
             ],
           ),

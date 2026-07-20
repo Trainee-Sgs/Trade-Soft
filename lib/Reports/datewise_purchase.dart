@@ -8,6 +8,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:trade_soft/shared_preference.dart';
+import '../Services/report_export_service.dart';
 
 class _AppColors {
   static const primary = Color(0xFF0D2B4E);
@@ -156,6 +157,34 @@ class _DatewisePurchasePageState extends State<DatewisePurchasePage> {
 
   String _apiDate(DateTime d) =>
       '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+
+  Future<void> _shareExcel() async {
+    if (_report == null) return;
+    await ReportExportService.shareExcel(
+      context: context,
+      title: 'Datewise Purchase Report',
+      fileName: 'datewise_purchase_report',
+      headers: ['DATE', 'CGST', 'SGST', 'TAX', 'TOTAL'],
+      rows: _report!.data.map((i) => [
+        i.date, i.cgst, i.sgst, i.tax, i.total
+      ]).toList(),
+      totalRow: ['TOTAL', _report!.totalCgst, _report!.totalSgst, _report!.totalTax, _report!.total],
+    );
+  }
+
+  Future<void> _sharePdf() async {
+    if (_report == null) return;
+    await ReportExportService.sharePdf(
+      context: context,
+      title: 'Datewise Purchase Report',
+      fileName: 'datewise_purchase_report',
+      headers: ['DATE', 'CGST', 'SGST', 'TAX', 'TOTAL'],
+      rows: _report!.data.map((i) => [
+        i.date, _fmtAmt(i.cgst), _fmtAmt(i.sgst), _fmtAmt(i.tax), _fmtAmt(i.total)
+      ]).toList(),
+      totalRow: ['TOTAL', _fmtAmt(_report!.totalCgst), _fmtAmt(_report!.totalSgst), _fmtAmt(_report!.totalTax), _fmtAmt(_report!.total)],
+    );
+  }
 
   String _fmt(DateTime d) =>
       '${d.day.toString().padLeft(2, '0')}-${d.month.toString().padLeft(2, '0')}-${d.year}';
@@ -361,19 +390,25 @@ class _DatewisePurchasePageState extends State<DatewisePurchasePage> {
                 onPressed: () => setState(() => _showList = false),
               ),
               const Expanded(
-                child: Center(
-                  child: Padding(
-                    padding: EdgeInsets.only(right: 48.0),
-                    child: Text(
-                      'Datewise Purchase Report',
-                      style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
-                        color: _AppColors.textDark,
-                      ),
-                    ),
+                child: Text(
+                  'Datewise Purchase Report',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    color: _AppColors.textDark,
                   ),
                 ),
+              ),
+              IconButton(
+                icon: const Icon(Icons.share, size: 20, color: _AppColors.primaryLight),
+                onPressed: _shareExcel,
+                tooltip: 'Share Excel',
+              ),
+              IconButton(
+                icon: const Icon(Icons.picture_as_pdf, size: 20, color: _AppColors.primaryLight),
+                onPressed: _sharePdf,
+                tooltip: 'Share PDF',
               ),
             ],
           ),

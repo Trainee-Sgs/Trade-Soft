@@ -166,29 +166,40 @@ class PiSubItemRecord {
     required this.total,
   });
 
-  factory PiSubItemRecord.fromJson(Map<String, dynamic> json) =>
-      PiSubItemRecord(
-        id: int.tryParse(json['id']?.toString() ?? '0') ?? 0,
-        productName: json['pname']?.toString() ?? '',
-        batch: json['batch']?.toString() ?? '',
-        price: double.tryParse(json['price']?.toString() ?? '0') ?? 0,
-        salesPrice: double.tryParse(json['fprice']?.toString() ?? '0') ?? 0,
-        qty: double.tryParse(json['qty']?.toString() ?? '0') ?? 0,
-        taxPer: double.tryParse(json['tax_per']?.toString() ?? '0') ?? 0,
-        taxAmt: double.tryParse(json['tax']?.toString() ?? '0') ?? 0,
-        taxableAmt: double.tryParse(json['taxable']?.toString() ?? '0') ?? 0,
-        cgst: double.tryParse(json['cgst']?.toString() ?? '0') ?? 0,
-        sgst: double.tryParse(json['sgst']?.toString() ?? '0') ?? 0,
-        igst: double.tryParse(json['igst']?.toString() ?? '0') ?? 0,
-        discAmt: double.tryParse(json['disc']?.toString() ?? '0') ?? 0,
-        total:
-            double.tryParse(
-              json['totalaftertax']?.toString() ??
-                  json['total']?.toString() ??
-                  '0',
-            ) ??
-            0,
-      );
+  factory PiSubItemRecord.fromJson(Map<String, dynamic> json) {
+    final double priceV = double.tryParse(json['price']?.toString() ?? '0') ?? 0;
+    final double qtyV   = double.tryParse(json['qty']?.toString() ?? '0')   ?? 0;
+    final double rawDisc = double.tryParse(json['disc']?.toString() ?? '')  ?? 0;
+    final double rawDis  = double.tryParse(json['dis']?.toString() ?? '')   ?? 0;
+
+    double computedDiscAmt = rawDisc;
+    if (computedDiscAmt == 0 && rawDis > 0) {
+      computedDiscAmt = priceV * qtyV * rawDis / 100;
+    }
+
+    return PiSubItemRecord(
+      id: int.tryParse(json['id']?.toString() ?? '0') ?? 0,
+      productName: json['pname']?.toString() ?? '',
+      batch: json['batch']?.toString() ?? '',
+      price: priceV,
+      salesPrice: double.tryParse(json['fprice']?.toString() ?? '0') ?? 0,
+      qty: qtyV,
+      taxPer: double.tryParse(json['tax_per']?.toString() ?? '0') ?? 0,
+      taxAmt: double.tryParse(json['tax']?.toString() ?? '0') ?? 0,
+      taxableAmt: double.tryParse(json['taxable']?.toString() ?? '0') ?? 0,
+      cgst: double.tryParse(json['cgst']?.toString() ?? '0') ?? 0,
+      sgst: double.tryParse(json['sgst']?.toString() ?? '0') ?? 0,
+      igst: double.tryParse(json['igst']?.toString() ?? '0') ?? 0,
+      discAmt: computedDiscAmt,
+      total:
+          double.tryParse(
+            json['totalaftertax']?.toString() ??
+                json['total']?.toString() ??
+                '0',
+          ) ??
+          0,
+    );
+  }
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

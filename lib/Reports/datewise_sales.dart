@@ -8,6 +8,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:trade_soft/shared_preference.dart';
+import '../Services/report_export_service.dart';
 
 // ══════════════════════════════════════════════════════════════════════════════
 //  DATEWISE SALES PAGE
@@ -287,6 +288,35 @@ class _DatewiseSalesPageState extends State<DatewiseSalesPage> {
     _searchCtrl.dispose();
     super.dispose();
   }
+
+  Future<void> _shareExcel() async {
+    if (_report == null) return;
+    await ReportExportService.shareExcel(
+      context: context,
+      title: 'Datewise Sales Report',
+      fileName: 'datewise_sales_report',
+      headers: ['DATE', 'TAXABLE', 'CGST', 'SGST', 'IGST', 'TOTAL'],
+      rows: _report!.data.map((i) => [
+        i.date, i.taxable, i.cgst, i.sgst, i.igst, i.total
+      ]).toList(),
+      totalRow: ['TOTAL', _report!.totalTaxable, _report!.totalCgst, _report!.totalSgst, _report!.totalIgst, _report!.total],
+    );
+  }
+
+  Future<void> _sharePdf() async {
+    if (_report == null) return;
+    await ReportExportService.sharePdf(
+      context: context,
+      title: 'Datewise Sales Report',
+      fileName: 'datewise_sales_report',
+      headers: ['DATE', 'TAXABLE', 'CGST', 'SGST', 'IGST', 'TOTAL'],
+      rows: _report!.data.map((i) => [
+        i.date, _fmtAmt(i.taxable), _fmtAmt(i.cgst), _fmtAmt(i.sgst), _fmtAmt(i.igst), _fmtAmt(i.total)
+      ]).toList(),
+      totalRow: ['TOTAL', _fmtAmt(_report!.totalTaxable), _fmtAmt(_report!.totalCgst), _fmtAmt(_report!.totalSgst), _fmtAmt(_report!.totalIgst), _fmtAmt(_report!.total)],
+    );
+  }
+
 
   String _fmt(DateTime d) =>
       '${d.day.toString().padLeft(2, '0')}-${d.month.toString().padLeft(2, '0')}-${d.year}';
@@ -645,19 +675,25 @@ class _DatewiseSalesPageState extends State<DatewiseSalesPage> {
               onPressed: () => setState(() => _showList = false),
             ),
             const Expanded(
-              child: Center(
-                child: Padding(
-                  padding: EdgeInsets.only(right: 48.0),
-                  child: Text(
-                    'Datewise Sales Report',
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w700,
-                      color: _AppColors.textDark,
-                    ),
-                  ),
+              child: Text(
+                'Datewise Sales Report',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                  color: _AppColors.textDark,
                 ),
               ),
+            ),
+            IconButton(
+              icon: const Icon(Icons.share, size: 20, color: _AppColors.primaryLight),
+              onPressed: _shareExcel,
+              tooltip: 'Share Excel',
+            ),
+            IconButton(
+              icon: const Icon(Icons.picture_as_pdf, size: 20, color: _AppColors.primaryLight),
+              onPressed: _sharePdf,
+              tooltip: 'Share PDF',
             ),
           ],
         ),

@@ -8,6 +8,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:trade_soft/shared_preference.dart';
+import '../Services/report_export_service.dart';
 
 // ══════════════════════════════════════════════════════════════════════════════
 //  PRODUCT WISE SALES PAGE
@@ -307,6 +308,34 @@ class _ProductWiseSalesPageState extends State<ProductWiseSalesPage> {
   void dispose() {
     _searchCtrl.dispose();
     super.dispose();
+  }
+
+  Future<void> _shareExcel() async {
+    if (_report == null) return;
+    await ReportExportService.shareExcel(
+      context: context,
+      title: 'Product-wise Sales Report',
+      fileName: 'product_wise_sales_report',
+      headers: ['PRODUCT', 'HSN', 'SALES QTY', 'SALES AMT', 'RET QTY', 'RET AMT', 'NET QTY', 'NET AMT'],
+      rows: _report!.data.map((i) => [
+        i.productName, i.hsn, i.salesQty, i.salesAmount, i.returnQty, i.returnAmount, i.netQty, i.netAmount
+      ]).toList(),
+      totalRow: ['TOTAL', '', _report!.totalSalesQty, _report!.totalSales, _report!.totalReturnQty, _report!.totalReturn, _report!.netTotalQty, _report!.netTotal],
+    );
+  }
+
+  Future<void> _sharePdf() async {
+    if (_report == null) return;
+    await ReportExportService.sharePdf(
+      context: context,
+      title: 'Product-wise Sales Report',
+      fileName: 'product_wise_sales_report',
+      headers: ['PRODUCT', 'HSN', 'SALES QTY', 'SALES AMT', 'RET QTY', 'RET AMT', 'NET QTY', 'NET AMT'],
+      rows: _report!.data.map((i) => [
+        i.productName, i.hsn, i.salesQty.toStringAsFixed(2), _fmtAmt(i.salesAmount), i.returnQty.toStringAsFixed(2), _fmtAmt(i.returnAmount), i.netQty.toStringAsFixed(2), _fmtAmt(i.netAmount)
+      ]).toList(),
+      totalRow: ['TOTAL', '', _report!.totalSalesQty.toStringAsFixed(2), _fmtAmt(_report!.totalSales), _report!.totalReturnQty.toStringAsFixed(2), _fmtAmt(_report!.totalReturn), _report!.netTotalQty.toStringAsFixed(2), _fmtAmt(_report!.netTotal)],
+    );
   }
 
   String _fmt(DateTime d) =>
@@ -749,19 +778,25 @@ class _ProductWiseSalesPageState extends State<ProductWiseSalesPage> {
                   setState(() => _showList = false), // â† back to ADD NEW
             ),
             Expanded(
-              child: Center(
-                child: Padding(
-                  padding: const EdgeInsets.only(right: 48.0),
-                  child: const Text(
-                    'Product Wise Sales',
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w700,
-                      color: _AppColors.textDark,
-                    ),
-                  ),
+              child: const Text(
+                'Product Wise Sales',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                  color: _AppColors.textDark,
                 ),
               ),
+            ),
+            IconButton(
+              icon: const Icon(Icons.share, size: 20, color: _AppColors.primaryLight),
+              onPressed: _shareExcel,
+              tooltip: 'Share Excel',
+            ),
+            IconButton(
+              icon: const Icon(Icons.picture_as_pdf, size: 20, color: _AppColors.primaryLight),
+              onPressed: _sharePdf,
+              tooltip: 'Share PDF',
             ),
           ],
         ),

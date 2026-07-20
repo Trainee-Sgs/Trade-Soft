@@ -8,6 +8,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:trade_soft/shared_preference.dart';
+import '../Services/report_export_service.dart';
 
 // ══════════════════════════════════════════════════════════════════════════════
 //  CUSTOMER PRODUCT WISE SALES PAGE
@@ -329,6 +330,34 @@ class _CustomerProductWiseSalesPageState extends State<CustomerProductWiseSalesP
     _productCtrl.dispose();
     _searchCtrl.dispose();
     super.dispose();
+  }
+
+  Future<void> _shareExcel() async {
+    if (_report == null) return;
+    await ReportExportService.shareExcel(
+      context: context,
+      title: 'Customer Product Wise Sales Report',
+      fileName: 'customer_product_wise_sales_report',
+      headers: ['PRODUCT', 'HSN', 'SALES QTY', 'SALES AMT', 'RET QTY', 'RET AMT'],
+      rows: _report!.data.map((i) => [
+        i.pname, i.hsn, i.salesQty, i.salesAmt, i.returnQty, i.returnAmt
+      ]).toList(),
+      totalRow: ['TOTAL', '', _report!.totalSalesQty, _report!.totalSalesAmt, _report!.totalReturnQty, _report!.totalReturnAmt],
+    );
+  }
+
+  Future<void> _sharePdf() async {
+    if (_report == null) return;
+    await ReportExportService.sharePdf(
+      context: context,
+      title: 'Customer Product Wise Sales Report',
+      fileName: 'customer_product_wise_sales_report',
+      headers: ['PRODUCT', 'HSN', 'SALES QTY', 'SALES AMT', 'RET QTY', 'RET AMT'],
+      rows: _report!.data.map((i) => [
+        i.pname, i.hsn, i.salesQty.toStringAsFixed(2), _fmtAmt(i.salesAmt), i.returnQty.toStringAsFixed(2), _fmtAmt(i.returnAmt)
+      ]).toList(),
+      totalRow: ['TOTAL', '', _report!.totalSalesQty.toStringAsFixed(2), _fmtAmt(_report!.totalSalesAmt), _report!.totalReturnQty.toStringAsFixed(2), _fmtAmt(_report!.totalReturnAmt)],
+    );
   }
 
   String _fmt(DateTime d) =>

@@ -56,7 +56,7 @@ class _ReturnItem {
   double get qty      => double.tryParse(qtyCtrl.text)   ?? 1;
   double get disc     => double.tryParse(discCtrl.text)  ?? 0;
   double get taxPct   => double.tryParse(tax)            ?? 0;
-  double get discAmt  => discType == '%' ? price * disc / 100 : disc;
+  double get discAmt => disc;
 
   double get taxableSubTotal {
     if (isIncludeTax) {

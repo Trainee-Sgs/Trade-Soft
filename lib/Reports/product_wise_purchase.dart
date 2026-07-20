@@ -8,6 +8,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:trade_soft/shared_preference.dart';
+import '../Services/report_export_service.dart';
 
 class _AppColors {
   static const primary = Color(0xFF0D2B4E);
@@ -243,6 +244,34 @@ class _ProductWisePurchasePageState extends State<ProductWisePurchasePage> {
 
   String _apiDate(DateTime d) =>
       '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+
+  Future<void> _shareExcel() async {
+    if (_report == null) return;
+    await ReportExportService.shareExcel(
+      context: context,
+      title: 'Product-wise Purchase Report',
+      fileName: 'product_wise_purchase_report',
+      headers: ['PRODUCT', 'QUANTITY', 'AMOUNT'],
+      rows: _report!.data.map((i) => [
+        i.name, i.quantity, i.amount
+      ]).toList(),
+      totalRow: ['TOTAL', _report!.totalQuantity, _report!.totalAmount],
+    );
+  }
+
+  Future<void> _sharePdf() async {
+    if (_report == null) return;
+    await ReportExportService.sharePdf(
+      context: context,
+      title: 'Product-wise Purchase Report',
+      fileName: 'product_wise_purchase_report',
+      headers: ['PRODUCT', 'QUANTITY', 'AMOUNT'],
+      rows: _report!.data.map((i) => [
+        i.name, i.quantity.toStringAsFixed(2), _fmtAmt(i.amount)
+      ]).toList(),
+      totalRow: ['TOTAL', _report!.totalQuantity.toStringAsFixed(2), _fmtAmt(_report!.totalAmount)],
+    );
+  }
 
   String _fmt(DateTime d) =>
       '${d.day.toString().padLeft(2, '0')}-${d.month.toString().padLeft(2, '0')}-${d.year}';
@@ -513,19 +542,25 @@ class _ProductWisePurchasePageState extends State<ProductWisePurchasePage> {
                 onPressed: () => setState(() => _showList = false),
               ),
               const Expanded(
-                child: Center(
-                  child: Padding(
-                    padding: EdgeInsets.only(right: 48.0),
-                    child: Text(
-                      'Product Wise Purchase Reports',
-                      style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
-                        color: _AppColors.textDark,
-                      ),
-                    ),
+                child: Text(
+                  'Product Wise Purchase Reports',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    color: _AppColors.textDark,
                   ),
                 ),
+              ),
+              IconButton(
+                icon: const Icon(Icons.share, size: 20, color: _AppColors.primaryLight),
+                onPressed: _shareExcel,
+                tooltip: 'Share Excel',
+              ),
+              IconButton(
+                icon: const Icon(Icons.picture_as_pdf, size: 20, color: _AppColors.primaryLight),
+                onPressed: _sharePdf,
+                tooltip: 'Share PDF',
               ),
             ],
           ),

@@ -200,6 +200,47 @@ class _PurchasePricePageState extends State<PurchasePricePage> {
   static const String _apiUrl = 'https://tradesoft.co.in/api/mobile/index.php';
 
   int _tab = 0;
+  DateTime _listFromDate = DateTime.now().subtract(const Duration(days: 5));
+  DateTime _listToDate = DateTime.now();
+
+  bool _isDateInRange(String? dateStr, DateTime fromDate, DateTime toDate) {
+    if (dateStr == null || dateStr.isEmpty || dateStr == 'null') return true;
+    try {
+      final cleanDateStr = dateStr.trim().split(' ')[0];
+      DateTime parsed;
+      if (cleanDateStr.contains('-')) {
+        final parts = cleanDateStr.split('-');
+        if (parts.length == 3) {
+          if (parts[0].length == 4) {
+            parsed = DateTime(int.parse(parts[0]), int.parse(parts[1]), int.parse(parts[2]));
+          } else {
+            parsed = DateTime(int.parse(parts[2]), int.parse(parts[1]), int.parse(parts[0]));
+          }
+        } else {
+          parsed = DateTime.parse(cleanDateStr);
+        }
+      } else if (cleanDateStr.contains('/')) {
+        final parts = cleanDateStr.split('/');
+        if (parts.length == 3) {
+          if (parts[2].length == 4) {
+            parsed = DateTime(int.parse(parts[2]), int.parse(parts[1]), int.parse(parts[0]));
+          } else {
+            parsed = DateTime(int.parse(parts[0]), int.parse(parts[1]), int.parse(parts[2]));
+          }
+        } else {
+          parsed = DateTime.parse(cleanDateStr);
+        }
+      } else {
+        parsed = DateTime.parse(cleanDateStr);
+      }
+      final start = DateTime(fromDate.year, fromDate.month, fromDate.day);
+      final end = DateTime(toDate.year, toDate.month, toDate.day);
+      final target = DateTime(parsed.year, parsed.month, parsed.day);
+      return !target.isBefore(start) && !target.isAfter(end);
+    } catch (_) {
+      return true;
+    }
+  }
   bool _isLoadingList = false;
   bool _isSaving = false;
 
@@ -230,9 +271,10 @@ class _PurchasePricePageState extends State<PurchasePricePage> {
   final List<PurchasePriceRecord> _records = [];
 
   List<PurchasePriceRecord> get _filtered {
-    if (_query.trim().isEmpty) return _records;
+    final dateFiltered = _records.where((r) => _isDateInRange(r.date, _listFromDate, _listToDate)).toList();
+    if (_query.trim().isEmpty) return dateFiltered;
     final q = _query.toLowerCase();
-    return _records
+    return dateFiltered
         .where(
           (r) =>
               r.product.toLowerCase().contains(q) ||
@@ -512,7 +554,8 @@ class _PurchasePricePageState extends State<PurchasePricePage> {
 
   String _mapDateFromApi(String dateStr) {
     try {
-      final parts = dateStr.split('-');
+      final cleanDateStr = dateStr.trim().split(' ')[0];
+      final parts = cleanDateStr.split('-');
       if (parts.length == 3) {
         return '${parts[2]}-${parts[1]}-${parts[0]}';
       }
@@ -1035,6 +1078,91 @@ class _PurchasePricePageState extends State<PurchasePricePage> {
                 ),
               ],
             ),
+          ),
+          Container(
+            color: Colors.white,
+            padding: EdgeInsets.fromLTRB(sw * 0.035, sh * 0.002, sw * 0.035, sh * 0.012),
+            child: Row(children: [
+              Expanded(
+                child: GestureDetector(
+                  onTap: () async {
+                    final picked = await showDatePicker(
+                      context: context,
+                      initialDate: _listFromDate,
+                      firstDate: DateTime(2020),
+                      lastDate: DateTime(2035),
+                      builder: (ctx, child) => Theme(
+                        data: Theme.of(ctx).copyWith(
+                            colorScheme: const ColorScheme.light(
+                                primary: AppColors.primaryLight)),
+                        child: child!,
+                      ),
+                    );
+                    if (picked != null) {
+                      setState(() => _listFromDate = picked);
+                    }
+                  },
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                    decoration: BoxDecoration(
+                      color: AppColors.primaryLight.withOpacity(0.1),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        const Icon(Icons.calendar_today_rounded, size: 14, color: AppColors.primaryLight),
+                        const SizedBox(width: 6),
+                        Text(
+                          "From: ${_listFromDate.day.toString().padLeft(2,'0')}/${_listFromDate.month.toString().padLeft(2,'0')}/${_listFromDate.year}",
+                          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.primaryLight),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: GestureDetector(
+                  onTap: () async {
+                    final picked = await showDatePicker(
+                      context: context,
+                      initialDate: _listToDate,
+                      firstDate: DateTime(2020),
+                      lastDate: DateTime(2035),
+                      builder: (ctx, child) => Theme(
+                        data: Theme.of(ctx).copyWith(
+                            colorScheme: const ColorScheme.light(
+                                primary: AppColors.primaryLight)),
+                        child: child!,
+                      ),
+                    );
+                    if (picked != null) {
+                      setState(() => _listToDate = picked);
+                    }
+                  },
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                    decoration: BoxDecoration(
+                      color: AppColors.primaryLight.withOpacity(0.1),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        const Icon(Icons.calendar_today_rounded, size: 14, color: AppColors.primaryLight),
+                        const SizedBox(width: 6),
+                        Text(
+                          "To: ${_listToDate.day.toString().padLeft(2,'0')}/${_listToDate.month.toString().padLeft(2,'0')}/${_listToDate.year}",
+                          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.primaryLight),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ]),
           ),
           Container(
             color: Colors.white,

@@ -86,7 +86,6 @@ class _ReportsScreenState extends State<ReportsScreen> {
       _ReportCategory(
         title: 'TRANSACTION REPORTS',
         subReports: [
-          _SubReportItem(title: 'Daily Transactions', isImplemented: false),
           _SubReportItem(title: 'Customer wise Receipt Reports', isImplemented: true),
           _SubReportItem(title: 'Bill-wise Receipt Report', isImplemented: true),
           _SubReportItem(title: 'Datewise Receipt Reports', isImplemented: true),

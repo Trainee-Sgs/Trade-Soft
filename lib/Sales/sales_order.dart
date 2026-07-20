@@ -100,7 +100,7 @@ class OrderItem {
   final priceCtrl = TextEditingController();
   final discCtrl  = TextEditingController(text: '0');
   final qtyCtrl   = TextEditingController(text: '1');
-  String discType    = '%';
+  String discType    = 'Rs.';
   String tax         = '0';
   bool   isIncludeTax = true;       // synced from page _taxMode
   String taxType     = 'CGST/SGST'; // synced from page _taxType
@@ -110,7 +110,17 @@ class OrderItem {
   double get disc     => double.tryParse(discCtrl.text)  ?? 0;
   double get taxPct   => double.tryParse(tax)            ?? 0;
   double get subtotal => price * qty;
-  double get discAmt  => discType == '%' ? subtotal * disc / 100 : disc;
+  bool get isDiscPercent {
+    final t = discType.trim().toLowerCase();
+    return t == '%' || t.contains('%') || t.contains('percent');
+  }
+
+  double get discAmt => disc;
+
+  double get discPct {
+    if (isDiscPercent) return disc;
+    return subtotal > 0 ? (discAmt / subtotal) * 100 : 0.0;
+  }
 
   /// Taxable base:
   ///   Include Tax → price already has tax baked in → back-calculate base
@@ -1582,7 +1592,7 @@ class _SalesOrderPageState extends State<SalesOrderPage> {
                                                       InputBorder.none,
                                                       filled: false,
                                                     ),
-                                                    items: ['%', 'Rs.']
+                                                    items: ['Rs.', '%']
                                                         .map((e) =>
                                                         DropdownMenuItem(
                                                             value: e,
@@ -2283,7 +2293,7 @@ class _SalesOrderPageState extends State<SalesOrderPage> {
                       "pid"          : i.product!.id.toString(),
                       "pname"        : i.product!.name,
                       "qty"          : i.qty.toStringAsFixed(0),
-                      "dis"          : i.discType == '%' ? i.disc.toStringAsFixed(2) : '0',
+                      "dis"          : i.disc.toStringAsFixed(2),
                       "disc"         : i.discAmt.toStringAsFixed(2),
                       "tax"          : i.taxAmt.toStringAsFixed(2),
                       "price"        : i.price.toStringAsFixed(2),

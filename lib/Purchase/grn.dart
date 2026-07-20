@@ -41,9 +41,7 @@ class GrnItem {
   double get qty        => double.tryParse(qtyCtrl.text)        ?? 0;
   double get discVal    => double.tryParse(discCtrl.text)       ?? 0;
   double get taxRate    => double.tryParse(taxPct)              ?? 0;
-  double get discAmt    => discType == '%'
-      ? price * discVal / 100
-      : discVal;
+  double get discAmt    => discVal;
 
   double get taxableAmt {
     if (isIncludeTax) {
