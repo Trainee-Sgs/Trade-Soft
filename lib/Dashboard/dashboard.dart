@@ -99,64 +99,51 @@ class _DashboardPageState extends State<DashboardPage> {
     try {
       final cid      = await SessionManager.getCid();
       final uid      = await SessionManager.getUid();
+      final userId   = await SessionManager.getUserId();
       final lt       = await SessionManager.getLt();
       final ln       = await SessionManager.getLn();
       final deviceId = await SessionManager.getDeviceId();
       final userName = await SessionManager.getUserName();
+      final token    = await SessionManager.getToken();
 
       final dateStr = "${_selectedDate.year}-${_selectedDate.month.toString().padLeft(2, '0')}-${_selectedDate.day.toString().padLeft(2, '0')}";
 
       final body = {
-        'cid':       (cid != 0 ? cid : '').toString(),
         'type':      '87',
         'device_id': deviceId.isNotEmpty ? deviceId : '123',
         'lt':        (lt != 0.0 ? lt : 123.0).toString(),
         'ln':        (ln != 0.0 ? ln : 987.0).toString(),
         'uid':       uid.isNotEmpty ? uid : '2',
-        'filter':    _selectedPeriod.apiValue,
-        if (_selectedPeriod != FilterPeriod.all) 'date': dateStr,
+        'user_id':   userId.isNotEmpty ? userId : (uid.isNotEmpty ? uid : '895835'),
+        'token':     token.isNotEmpty ? token : '338730a76ccac07a15c3f8756e05307b',
+        'cid':       (cid != 0 ? cid : '56456964').toString(),
+        'date':      dateStr,
       };
 
-      final body86 = {
-        'cid':       (cid != 0 ? cid : '').toString(),
-        'type':      '86',
-        'device_id': deviceId.isNotEmpty ? deviceId : '123',
-        'lt':        (lt != 0.0 ? lt : 123.0).toString(),
-        'ln':        (ln != 0.0 ? ln : 987.0).toString(),
-        'uid':       uid.isNotEmpty ? uid : '2',
-      };
+      final response = await http.post(
+        Uri.parse('https://tradesoft.co.in/api/mobile/index.php'),
+        headers: {'Content-Type': 'application/x-www-form-urlencoded'},
+        body: body,
+      ).timeout(const Duration(seconds: 15));
 
-      final responses = await Future.wait([
-        http.post(
-          Uri.parse('https://tradesoft.co.in/api/mobile/index.php'),
-          headers: {'Content-Type': 'application/x-www-form-urlencoded'},
-          body: body,
-        ).timeout(const Duration(seconds: 15)),
-        http.post(
-          Uri.parse('https://tradesoft.co.in/api/mobile/index.php'),
-          headers: {'Content-Type': 'application/x-www-form-urlencoded'},
-          body: body86,
-        ).timeout(const Duration(seconds: 15)),
-      ]);
-
-      final response = responses[0];
-      final response86 = responses[1];
-
-      if (response.statusCode == 200 && response86.statusCode == 200) {
+      if (response.statusCode == 200) {
         final Map<String, dynamic> json = jsonDecode(response.body);
-        final Map<String, dynamic> json86 = jsonDecode(response86.body);
         
         if (json['error'] == false) {
           setState(() {
-            _apiData   = json;
-            _cashBalance = json86['error'] == false ? json86['totalbalance']?.toString() : null;
-            _error     = null;
-            _isLoading = false;
-            _userName  = userName;
+            _apiData     = json;
+            _cashBalance = json['total_cash_sales']?.toString();
+            _error       = null;
+            _isLoading   = false;
+            _userName    = userName;
           });
         } else {
+          final errMsg = (json['error_msg'] ?? json['message'] ?? 'Failed to load dashboard data').toString();
+          if (mounted) {
+            SessionManager.showSessionExpiredDialog(context, message: errMsg);
+          }
           setState(() {
-            _error     = json['message'] ?? 'Failed to load dashboard data';
+            _error     = errMsg;
             _isLoading = false;
           });
         }

@@ -295,6 +295,8 @@ class _ProfilePageState extends State<ProfilePage> {
       final lt = await SessionManager.getLt();
       final ln = await SessionManager.getLn();
       final uid = await SessionManager.getUid();
+      final userId = await SessionManager.getUserId();
+      final token = await SessionManager.getToken();
 
       final url = Uri.parse('https://tradesoft.co.in/api/mobile/index.php');
       final body = {
@@ -303,6 +305,8 @@ class _ProfilePageState extends State<ProfilePage> {
         'lt': (lt == 0.0) ? '31' : lt.toString(),
         'ln': (ln == 0.0) ? '80' : ln.toString(),
         'uid': uid.isEmpty ? '62' : uid,
+        'user_id': userId.isNotEmpty ? userId : uid,
+        'token': token,
       };
 
       debugPrint('====================================');
@@ -318,6 +322,17 @@ class _ProfilePageState extends State<ProfilePage> {
         final json = jsonDecode(response.body);
         final err = json['error'];
         final isError = err == true || err == 'true' || err == 1 || err == '1';
+
+        if (isError) {
+          final errMsg = json['error_msg']?.toString() ?? json['message']?.toString() ?? 'Error loading profile';
+          if (mounted && (errMsg.toLowerCase().contains('login') || errMsg.toLowerCase().contains('session'))) {
+            SessionManager.showSessionExpiredDialog(context, message: errMsg);
+          }
+          setState(() {
+            _error = errMsg;
+            _isLoading = false;
+          });
+        }
 
         if (!isError) {
           var data = json['data'];

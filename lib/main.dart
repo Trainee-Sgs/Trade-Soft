@@ -99,6 +99,7 @@ import 'Provider/purchase_invoice_provider.dart';
 import 'Provider/opening_stock_provider.dart';
 import 'Transaction/opening_stock.dart';
 import 'Provider/version_update_provider.dart';
+import 'Provider/token_validation_provider.dart';
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
   SystemChrome.setSystemUIOverlayStyle(
@@ -164,6 +165,7 @@ class MyAppProviders extends StatelessWidget {
         ChangeNotifierProvider(create: (_) => PoListProvider()),
         ChangeNotifierProvider(create: (_) => OpeningStockProvider()),
         ChangeNotifierProvider(create: (_) => VersionUpdateProvider()),
+        ChangeNotifierProvider(create: (_) => TokenValidationProvider()),
       ],
       child: const MyApp(),
     );
@@ -273,6 +275,16 @@ class _MainScaffoldState extends State<MainScaffold> {
   String? _drawerPage;
 
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        context.read<TokenValidationProvider>().startAutoValidation(context);
+      }
+    });
+  }
 
   String get _currentPage    => _drawerPage ?? _currentTabPage;
   bool   get _isDrawerPage   => _drawerPage != null;

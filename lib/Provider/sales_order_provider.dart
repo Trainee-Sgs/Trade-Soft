@@ -496,7 +496,7 @@ class SalesInvoiceListModel {
           json['mtax_type_name']?.toString() ??
           json['mtax_type']?.toString() ??
           '',
-      taxMode: json['mtax_name']?.toString() ?? json['mtax']?.toString() ?? '1',
+      taxMode: json['tax_mode']?.toString() ?? json['mtax_name']?.toString() ?? json['mtax']?.toString() ?? '1',
       items: parsedItems,
       printUrl: json['print_url']?.toString() ?? '',
     );
@@ -746,9 +746,8 @@ class TaxTypeProvider extends ChangeNotifier {
           )
           .timeout(const Duration(seconds: 15));
 
-      debugPrint(
-        '[SO] PRODUCTS RESPONSE [${response.statusCode}]: ${response.body}',
-      );
+      // Printing only the last 10 items in debugPrint as requested
+      // debugPrint('[SO] PRODUCTS RESPONSE [${response.statusCode}]: ${response.body}');
 
       if (response.statusCode == 200) {
         final json = jsonDecode(response.body) as Map<String, dynamic>;
@@ -757,6 +756,8 @@ class TaxTypeProvider extends ChangeNotifier {
               .map((e) => ProductModel.fromJson(e as Map<String, dynamic>))
               .toList();
           _productsError = null;
+          final last10 = _products.reversed.take(10).map((p) => p.name).toList();
+          debugPrint('✅ [SO] PRODUCTS (Last 10 Added): $last10');
         } else {
           _productsError = json['message']?.toString() ?? 'API returned error';
         }
@@ -908,12 +909,23 @@ class TaxTypeProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  void clearProductSearch() {
+    _productSearchResults = _products.length > 10
+        ? _products.reversed.take(10).toList()
+        : _products.reversed.toList();
+    _productSearchLoading = false;
+    _productSearchError = null;
+    notifyListeners();
+  }
+
   // ── Search Products Online (type 57) ──────────────────────────────────────
   Future<void> searchProductsOnline({required String query}) async {
     final q = query.trim();
 
     if (q.isEmpty) {
-      _productSearchResults = [];
+      _productSearchResults = _products.length > 10
+          ? _products.reversed.take(10).toList()
+          : _products.reversed.toList();
       _productSearchLoading = false;
       _productSearchError = null;
       notifyListeners();
@@ -949,9 +961,8 @@ class TaxTypeProvider extends ChangeNotifier {
           )
           .timeout(const Duration(seconds: 15));
 
-      debugPrint(
-        '[SO] PRODUCT SEARCH RESPONSE [${response.statusCode}]: ${response.body}',
-      );
+      // Printing only a summary in debugPrint to prevent console lag
+      // debugPrint('[SO] PRODUCT SEARCH RESPONSE [${response.statusCode}]: ${response.body}');
 
       if (response.statusCode == 200) {
         final json = jsonDecode(response.body) as Map<String, dynamic>;
@@ -981,12 +992,7 @@ class TaxTypeProvider extends ChangeNotifier {
     }
   }
 
-  void clearProductSearch() {
-    _productSearchResults = [];
-    _productSearchLoading = false;
-    _productSearchError = null;
-    notifyListeners();
-  }
+
 
   // ── Fetch Sales Orders List (type 50) ──────────────────────────────────────
   Future<void> fetchSalesOrders({String cusId = ''}) async {

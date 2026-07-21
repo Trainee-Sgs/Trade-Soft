@@ -1470,7 +1470,9 @@ class _PurchaseInvoicePageState extends State<PurchaseInvoicePage> {
         SizedBox(
           width: 72,
           child: DropdownButtonFormField<String>(
-            initialValue: _overallDiscType,
+            value: (_discountOptions.isNotEmpty && _discountOptions.any((o) => o['label'] == _overallDiscType || o['value'] == _overallDiscType))
+                ? (_discountOptions.firstWhere((o) => o['label'] == _overallDiscType || o['value'] == _overallDiscType, orElse: () => _discountOptions.first)['label'])
+                : (_discountOptions.isNotEmpty ? _discountOptions.first['label'] : _overallDiscType),
             isExpanded: true,
             onChanged: (v) => setState(() => _overallDiscType = v!),
             icon: const Icon(
@@ -1489,7 +1491,9 @@ class _PurchaseInvoicePageState extends State<PurchaseInvoicePage> {
               focusedBorder: InputBorder.none,
               filled: false,
             ),
-            items: ['%', '₹']
+            items: (_discountOptions.isNotEmpty
+                    ? _discountOptions.map((e) => e['label']!).toList()
+                    : ['%', '₹'])
                 .map(
                   (e) => DropdownMenuItem(
                     value: e,
@@ -2665,7 +2669,7 @@ class _PurchaseInvoicePageState extends State<PurchaseInvoicePage> {
                                                   width: 72,
                                                   child: DropdownButtonFormField<String>(
                                                     value: (_discountOptions.isNotEmpty && _discountOptions.any((o) => o['label'] == workItem.discType || o['value'] == workItem.discType))
-                                                        ? workItem.discType
+                                                        ? (_discountOptions.firstWhere((o) => o['label'] == workItem.discType || o['value'] == workItem.discType, orElse: () => _discountOptions.first)['label'])
                                                         : (_discountOptions.isNotEmpty ? _discountOptions.first['label'] : workItem.discType),
                                                     isExpanded: true,
                                                     onChanged: (v) {
@@ -2697,7 +2701,9 @@ class _PurchaseInvoicePageState extends State<PurchaseInvoicePage> {
                                                               InputBorder.none,
                                                           filled: false,
                                                         ),
-                                                    items: ['%', '₹']
+                                                    items: (_discountOptions.isNotEmpty
+                                                            ? _discountOptions.map((e) => e['label']!).toList()
+                                                            : ['%', '₹'])
                                                         .map(
                                                           (
                                                             e,

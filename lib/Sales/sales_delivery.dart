@@ -221,9 +221,59 @@ class _SalesDeliveryPageState extends State<SalesDeliveryPage> {
 
   bool _fetchTriggered = false;
 
+  List<Map<String, String>> _discountOptions = [];
+  bool _loadingDiscountOptions = false;
+
+  Future<void> _fetchDiscountOptions() async {
+    if (_loadingDiscountOptions) return;
+    setState(() => _loadingDiscountOptions = true);
+    try {
+      final cid = (await SessionManager.getCid()).toString();
+      final body = {
+        'type': '71',
+        'cid': cid,
+        'lt': '123',
+        'ln': '123',
+        'device_id': '123',
+        'list_id': '178',
+      };
+      final response = await http
+          .post(
+            Uri.parse('https://tradesoft.co.in/api/mobile/index.php'),
+            headers: {'Content-Type': 'application/x-www-form-urlencoded'},
+            body: body,
+          )
+          .timeout(const Duration(seconds: 15));
+      if (response.statusCode == 200) {
+        final Map<String, dynamic> json = jsonDecode(response.body);
+        if (json['error'] == false || json['error'] == 'false') {
+          final List<dynamic> dropdown = json['dropdown'] as List<dynamic>? ?? [];
+          final list = dropdown
+              .map((e) => {
+                    'value': e['value']?.toString() ?? '',
+                    'label': e['label']?.toString() ?? '',
+                  })
+              .where((m) => m['label']!.isNotEmpty)
+              .toList();
+          if (mounted) {
+            setState(() {
+              _discountOptions = list;
+              _loadingDiscountOptions = false;
+            });
+          }
+          return;
+        }
+      }
+    } catch (e) {
+      debugPrint('DISCOUNT OPTIONS FETCH ERROR: $e');
+    }
+    if (mounted) setState(() => _loadingDiscountOptions = false);
+  }
+
   @override
   void initState() {
     super.initState();
+    _fetchDiscountOptions();
     _customerFocusNode.addListener(() {
       if (!_customerFocusNode.hasFocus) {
         Future.delayed(const Duration(milliseconds: 150), () {
@@ -1226,6 +1276,7 @@ class _SalesDeliveryPageState extends State<SalesDeliveryPage> {
       builder: (sheetCtx) => _ItemFormSheet(
         workItem: workItem,
         isEdit: isEdit,
+        discountOptions: _discountOptions,
         onSave: (savedItem) {
           if (!isEdit) {
             setState(() => _items.add(savedItem));
@@ -2988,12 +3039,14 @@ class _ItemFormSheet extends StatefulWidget {
   final bool isEdit;
   final ValueChanged<DeliveryItem> onSave;
   final Function(DeliveryItem, ProductModel) onProductSelected;
+  final List<Map<String, String>> discountOptions;
 
   const _ItemFormSheet({
     required this.workItem,
     required this.isEdit,
     required this.onSave,
     required this.onProductSelected,
+    this.discountOptions = const [],
   });
 
   @override
@@ -3465,7 +3518,9 @@ class _ItemFormSheetState extends State<_ItemFormSheet> {
                                           SizedBox(
                                             width: 72,
                                             child: DropdownButtonFormField<String>(
-                                              initialValue: widget.workItem.discType,
+                                              value: (widget.discountOptions.isNotEmpty && widget.discountOptions.any((o) => o['label'] == widget.workItem.discType || o['value'] == widget.workItem.discType))
+                                                  ? (widget.discountOptions.firstWhere((o) => o['label'] == widget.workItem.discType || o['value'] == widget.workItem.discType, orElse: () => widget.discountOptions.first)['label'])
+                                                  : (widget.discountOptions.isNotEmpty ? widget.discountOptions.first['label'] : widget.workItem.discType),
                                               isExpanded: true,
                                               onChanged: (v) {
                                                 widget.workItem.discType = v!;
@@ -3488,7 +3543,9 @@ class _ItemFormSheetState extends State<_ItemFormSheet> {
                                                 focusedBorder: InputBorder.none,
                                                 filled: false,
                                               ),
-                                              items: ['%', 'Rs.']
+                                              items: (widget.discountOptions.isNotEmpty
+                                                      ? widget.discountOptions.map((e) => e['label']!).toList()
+                                                      : ['%', 'Rs.'])
                                                   .map((e) => DropdownMenuItem(
                                                   value: e,
                                                   child: Text(e, overflow: TextOverflow.ellipsis, maxLines: 1, softWrap: false)))

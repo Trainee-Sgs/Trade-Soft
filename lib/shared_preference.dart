@@ -1,5 +1,9 @@
 import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
+import 'restart_widget.dart';
+import 'Splash/login_screen.dart';
 
 /// ─────────────────────────────────────────────────────────────────────────────
 ///  SessionManager
@@ -25,8 +29,10 @@ class SessionManager {
   static const _kIsLoggedIn = 'is_logged_in';
   static const _kCid        = 'cid';
   static const _kUid        = 'uid';
+  static const _kUserId     = 'user_id';
   static const _kUserName   = 'user_name';
   static const _kAuthToken  = 'auth_token';
+  static const _kToken      = 'token';
   static const _kDeviceId   = 'device_id';
   static const _kLt         = 'lt';
   static const _kLn         = 'ln';
@@ -55,6 +61,7 @@ class SessionManager {
   static Future<void> saveLoginSession({
     required int    cid,
     required String uid,
+    String?         userId,
     required String userName,
     required String authToken,
   }) async {
@@ -62,8 +69,10 @@ class SessionManager {
     await prefs.setBool  (_kIsLoggedIn, true);
     await prefs.setInt   (_kCid,        cid);
     await prefs.setString(_kUid,        uid);
+    await prefs.setString(_kUserId,     userId ?? uid);
     await prefs.setString(_kUserName,   userName);
     await prefs.setString(_kAuthToken,  authToken);
+    await prefs.setString(_kToken,      authToken);
 
     debugPrint('┌─────────────────────────────────┐');
     debugPrint('│       LOGIN SESSION SAVED       │');
@@ -71,8 +80,10 @@ class SessionManager {
     debugPrint('│ is_logged_in : true');
     debugPrint('│ cid          : $cid');
     debugPrint('│ uid          : $uid');
+    debugPrint('│ user_id      : ${userId ?? uid}');
     debugPrint('│ user_name    : $userName');
     debugPrint('│ auth_token   : $authToken');
+    debugPrint('│ token        : $authToken');
     debugPrint('└─────────────────────────────────┘');
   }
 
@@ -88,8 +99,10 @@ class SessionManager {
   // ── Read: individual fields ────────────────────────────────────────────────
   static Future<int>    getCid()       async => (await SharedPreferences.getInstance()).getInt   (_kCid)       ?? 0;
   static Future<String> getUid()       async => (await SharedPreferences.getInstance()).getString(_kUid)       ?? '';
+  static Future<String> getUserId()    async => (await SharedPreferences.getInstance()).getString(_kUserId)    ?? '';
   static Future<String> getUserName()  async => (await SharedPreferences.getInstance()).getString(_kUserName)  ?? '';
   static Future<String> getAuthToken() async => (await SharedPreferences.getInstance()).getString(_kAuthToken) ?? '';
+  static Future<String> getToken()     async => (await SharedPreferences.getInstance()).getString(_kToken)     ?? (await getAuthToken());
   static Future<String> getDeviceId()  async => (await SharedPreferences.getInstance()).getString(_kDeviceId)  ?? '';
   static Future<double> getLt()        async => (await SharedPreferences.getInstance()).getDouble(_kLt)        ?? 0.0;
   static Future<double> getLn()        async => (await SharedPreferences.getInstance()).getDouble(_kLn)        ?? 0.0;
@@ -127,13 +140,45 @@ class SessionManager {
   //  ✅ NEW (FIX):  remove each login key individually
   //
   static Future<void> logout() async {
+    try {
+      final cid      = await getCid();
+      final uid      = await getUid();
+      final userId   = await getUserId();
+      final deviceId = await getDeviceId();
+      final lt       = await getLt();
+      final ln       = await getLn();
+
+      final body = {
+        'type':      '108',
+        'cid':       (cid != 0 ? cid : '21472147').toString(),
+        'device_id': deviceId.isNotEmpty ? deviceId : '123',
+        'ln':        (ln != 0.0 ? ln : 34.0).toString(),
+        'lt':        (lt != 0.0 ? lt : 45.0).toString(),
+        'user_id':   userId.isNotEmpty ? userId : (uid.isNotEmpty ? uid : '153627'),
+      };
+
+      debugPrint('LOGOUT API REQUEST (108): $body');
+
+      final response = await http.post(
+        Uri.parse('https://tradesoft.co.in/api/mobile/index.php'),
+        headers: {'Content-Type': 'application/x-www-form-urlencoded'},
+        body: body,
+      ).timeout(const Duration(seconds: 5));
+
+      debugPrint('LOGOUT API RESPONSE: ${response.body}');
+    } catch (e) {
+      debugPrint('LOGOUT API EXCEPTION: $e');
+    }
+
     final prefs = await SharedPreferences.getInstance();
     // Remove each login key individually
     await prefs.remove(_kIsLoggedIn);
     await prefs.remove(_kCid);
     await prefs.remove(_kUid);
+    await prefs.remove(_kUserId);
     await prefs.remove(_kUserName);
     await prefs.remove(_kAuthToken);
+    await prefs.remove(_kToken);
 
     await prefs.reload();
 
@@ -155,5 +200,59 @@ class SessionManager {
     debugPrint('│     FULL SESSION CLEARED        │');
     debugPrint('│  (device info also removed)     │');
     debugPrint('└─────────────────────────────────┘');
+  }
+
+  // ── Session Expired Logout Dialog (Prevents any navigation until user logs in) ──
+  static bool _isSessionExpiredShowing = false;
+
+  static void showSessionExpiredDialog(BuildContext context, {String? message}) {
+    if (_isSessionExpiredShowing) return;
+    _isSessionExpiredShowing = true;
+
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => PopScope(
+        canPop: false,
+        child: AlertDialog(
+          backgroundColor: Colors.white,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          title: const Text(
+            'Session Expired',
+            style: TextStyle(fontWeight: FontWeight.w700, color: Color(0xFF1A2E45)),
+          ),
+          content: Text(
+            message ?? 'Please login again to continue.',
+            style: const TextStyle(color: Color(0xFF4A6380)),
+          ),
+          actions: [
+            ElevatedButton(
+              onPressed: () async {
+                _isSessionExpiredShowing = false;
+                Navigator.of(ctx, rootNavigator: true).pop();
+                await logout();
+                if (!context.mounted) return;
+                try {
+                  RestartWidget.restartApp(context);
+                } catch (_) {}
+                Navigator.of(context).pushAndRemoveUntil(
+                  MaterialPageRoute(builder: (_) => const LoginScreen()),
+                  (route) => false,
+                );
+              },
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFF0D2B4E),
+                foregroundColor: Colors.white,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+              ),
+              child: const Text('Login Again', style: TextStyle(fontWeight: FontWeight.w600)),
+            ),
+          ],
+        ),
+      ),
+    ).then((_) {
+      _isSessionExpiredShowing = false;
+    });
   }
 }

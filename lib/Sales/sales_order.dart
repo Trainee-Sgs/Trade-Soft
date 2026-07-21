@@ -1,4 +1,7 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
+import 'package:trade_soft/shared_preference.dart';
 import 'package:provider/provider.dart';
 import 'package:trade_soft/Provider/sales_order_provider.dart';
 import 'package:share_plus/share_plus.dart';
@@ -337,9 +340,59 @@ class _SalesOrderPageState extends State<SalesOrderPage> {
   final _searchCtrl = TextEditingController();
   String _query = '';
 
+  List<Map<String, String>> _discountOptions = [];
+  bool _loadingDiscountOptions = false;
+
+  Future<void> _fetchDiscountOptions() async {
+    if (_loadingDiscountOptions) return;
+    setState(() => _loadingDiscountOptions = true);
+    try {
+      final cid = (await SessionManager.getCid()).toString();
+      final body = {
+        'type': '71',
+        'cid': cid,
+        'lt': '123',
+        'ln': '123',
+        'device_id': '123',
+        'list_id': '178',
+      };
+      final response = await http
+          .post(
+            Uri.parse('https://tradesoft.co.in/api/mobile/index.php'),
+            headers: {'Content-Type': 'application/x-www-form-urlencoded'},
+            body: body,
+          )
+          .timeout(const Duration(seconds: 15));
+      if (response.statusCode == 200) {
+        final Map<String, dynamic> json = jsonDecode(response.body);
+        if (json['error'] == false || json['error'] == 'false') {
+          final List<dynamic> dropdown = json['dropdown'] as List<dynamic>? ?? [];
+          final list = dropdown
+              .map((e) => {
+                    'value': e['value']?.toString() ?? '',
+                    'label': e['label']?.toString() ?? '',
+                  })
+              .where((m) => m['label']!.isNotEmpty)
+              .toList();
+          if (mounted) {
+            setState(() {
+              _discountOptions = list;
+              _loadingDiscountOptions = false;
+            });
+          }
+          return;
+        }
+      }
+    } catch (e) {
+      debugPrint('DISCOUNT OPTIONS FETCH ERROR: $e');
+    }
+    if (mounted) setState(() => _loadingDiscountOptions = false);
+  }
+
   @override
   void initState() {
     super.initState();
+    _fetchDiscountOptions();
     _customerFocusNode.addListener(() {
       if (!_customerFocusNode.hasFocus) {
         Future.delayed(const Duration(milliseconds: 150), () {
@@ -1557,8 +1610,9 @@ class _SalesOrderPageState extends State<SalesOrderPage> {
                                                   child:
                                                   DropdownButtonFormField<
                                                       String>(
-                                                    initialValue:
-                                                    workItem.discType,
+                                                    value: (_discountOptions.isNotEmpty && _discountOptions.any((o) => o['label'] == workItem.discType || o['value'] == workItem.discType))
+                                                        ? (_discountOptions.firstWhere((o) => o['label'] == workItem.discType || o['value'] == workItem.discType, orElse: () => _discountOptions.first)['label'])
+                                                        : (_discountOptions.isNotEmpty ? _discountOptions.first['label'] : workItem.discType),
                                                     isExpanded: true,
                                                     onChanged: (v) {
                                                       workItem.discType =
@@ -1592,7 +1646,9 @@ class _SalesOrderPageState extends State<SalesOrderPage> {
                                                       InputBorder.none,
                                                       filled: false,
                                                     ),
-                                                    items: ['Rs.', '%']
+                                                    items: (_discountOptions.isNotEmpty
+                                                            ? _discountOptions.map((e) => e['label']!).toList()
+                                                            : ['Rs.', '%'])
                                                         .map((e) =>
                                                         DropdownMenuItem(
                                                             value: e,

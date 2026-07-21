@@ -103,7 +103,8 @@ class _LoginScreenState extends State<LoginScreen> {
 
           await SessionManager.saveLoginSession(
             cid: fetchedCid,
-            uid: data["id"]?.toString() ?? data["uid"]?.toString() ?? "",
+            uid: data["uid"]?.toString() ?? data["id"]?.toString() ?? "",
+            userId: data["user"]?.toString() ?? data["user_id"]?.toString() ?? "",
             userName: data["uname"]?.toString() ?? "",
             authToken: data["token"]?.toString() ?? "",
           );

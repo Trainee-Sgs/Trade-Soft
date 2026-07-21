@@ -272,13 +272,13 @@ class InvoiceRecord {
     for (final i in items) {
       final double priceVal = double.tryParse(i['price'] ?? '0') ?? 0;
       final double qtyVal = double.tryParse(i['qty'] ?? '1') ?? 1;
-      final double discVal = double.tryParse(i['disc'] ?? '0') ?? 0;
+      final double discVal = double.tryParse(i['disc']?.toString() ?? i['dis']?.toString() ?? '0') ?? 0;
 
       if (isIncludeTax) {
-        // Include Tax â†’ price already has tax, just price*qty - discount
+        // Include Tax → price already has tax, just price*qty - discount
         itemsSum += (priceVal * qtyVal - discVal);
       } else {
-        // Exclude Tax â†’ taxable + cgst + sgst + igst
+        // Exclude Tax → taxable + cgst + sgst + igst
         final double taxableVal =
             double.tryParse(i['taxable'] ?? '') ??
             (priceVal * qtyVal - discVal);
@@ -3966,7 +3966,22 @@ class _InvoiceCard extends StatelessWidget {
     final sh = MediaQuery.of(context).size.height;
     final radius = sw * 0.030;
 
-    final double computedGrandTotal = record.total;
+    final roundVal = double.tryParse(record.round) ?? 0.0;
+    final adjustVal = double.tryParse(record.adjustAmt) ?? 0.0;
+
+    final calcItemsTotal = record.items.fold(0.0, (s, i) {
+      final double priceVal = double.tryParse(i['price'] ?? '0') ?? 0;
+      final double qtyVal = double.tryParse(i['qty'] ?? '1') ?? 1;
+      final double discVal = double.tryParse(i['disc']?.toString() ?? i['dis']?.toString() ?? '0') ?? 0;
+      final double cgstVal = double.tryParse(i['cgst'] ?? '') ?? 0;
+      final double sgstVal = double.tryParse(i['sgst'] ?? '') ?? 0;
+      final double igstVal = double.tryParse(i['igst'] ?? '') ?? 0;
+      final double taxAmtVal = cgstVal + sgstVal + igstVal;
+      final double afterDisc = priceVal * qtyVal - discVal;
+      return s + (record.isIncludeTax ? afterDisc : (afterDisc + taxAmtVal));
+    });
+
+    final double computedGrandTotal = (calcItemsTotal > 0 || record.items.isNotEmpty) ? (calcItemsTotal + adjustVal + roundVal) : record.total;
     final double amtPaidVal = double.tryParse(record.amtPaid) ?? 0.0;
 
     return Material(
@@ -4665,7 +4680,7 @@ class _InvoiceDetailSheet extends StatelessWidget {
       final double afterDisc = priceVal * qtyVal - discVal;
       return s + (record.isIncludeTax ? afterDisc : (afterDisc + taxAmtVal));
     });
-    final grandTotal = calcItemsTotal > 0 ? (calcItemsTotal + adjustVal + roundVal) : record.total;
+    final grandTotal = (calcItemsTotal > 0 || record.items.isNotEmpty) ? (calcItemsTotal + adjustVal + roundVal) : record.total;
     final calcAmtDue = grandTotal - discount - amtPaid;
     final amtDue = calcAmtDue > 0 ? calcAmtDue : 0.0;
 
