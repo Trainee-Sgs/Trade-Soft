@@ -1,3 +1,6 @@
+﻿import 'dart:async';
+
+import '../Services/http_service.dart';
 import 'dart:async';
 import 'package:excel/excel.dart' hide Border;
 import 'package:pdf/widgets.dart' as pw;
@@ -138,7 +141,7 @@ class _StockSalesValuationPageState extends State<StockSalesValuationPage> {
       final lt = await SessionManager.getLt();
       final ln = await SessionManager.getLn();
 
-      final response = await http.post(
+      final response = await HttpService.post(
         Uri.parse('https://tradesoft.co.in/api/mobile/index.php'),
         body: {
           'type': '77',

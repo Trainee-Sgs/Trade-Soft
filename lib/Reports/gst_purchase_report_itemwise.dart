@@ -1,13 +1,8 @@
 import 'dart:convert';
-import 'package:excel/excel.dart' hide Border;
-import 'package:pdf/widgets.dart' as pw;
-import 'package:pdf/pdf.dart';
-import 'dart:io';
-import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
-import 'package:path_provider/path_provider.dart';
-import 'package:share_plus/share_plus.dart';
+import 'package:flutter/material.dart';
 import 'package:trade_soft/shared_preference.dart';
+import '../Services/report_export_service.dart';
 
 // ══════════════════════════════════════════════════════════════════════════════
 //  GST PURCHASE REPORT ITEMWISE PAGE
@@ -281,24 +276,92 @@ class _GstPurchaseReportItemwisePageState extends State<GstPurchaseReportItemwis
   }
 
   // ── Share ────────────────────────────────═══════════════════════════════════
-  Future<void> _shareCsv() async {
-    if (_report == null) return;
-    try {
-      String csv = '${_kHeaders.join(',')}\n';
-      final list = _report!.items;
-      for (final item in list) {
-        csv += '"${item.date}","${item.billNo}",${item.taxable},${item.ttax},${item.ttotal},${item.tb0},${item.ta0},${item.tb5},${item.ta5},${item.tb12},${item.ta12},${item.tb18},${item.ta18},${item.tb28},${item.ta28}\n';
-      }
-      final t = _report!.totals;
-      csv += 'TOTAL,,${t.taxable},${t.ttax},${t.ttotal},${t.tb0},${t.ta0},${t.tb5},${t.ta5},${t.tb12},${t.ta12},${t.tb18},${t.ta18},${t.tb28},${t.ta28}\n';
-
-      final dir  = await getTemporaryDirectory();
-      final file = File('${dir.path}/gst_purchase_report_itemwise.csv');
-      await file.writeAsString(csv, encoding: utf8);
-      await Share.shareXFiles([XFile(file.path, mimeType: 'text/csv')], subject: 'GST Purchase Report Itemwise');
-    } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('CSV error: $e')));
+  Future<void> _shareExcel() async {
+    final list = _report?.items ?? [];
+    
+    final rows = <List<dynamic>>[];
+    for (var item in list) {
+      rows.add([
+        item.date,
+        item.billNo,
+        item.taxable,
+        item.ttax,
+        item.ttotal,
+        item.tb0,
+        item.ta0,
+        item.tb5,
+        item.ta5,
+        item.tb12,
+        item.ta12,
+        item.tb18,
+        item.ta18,
+        item.tb28,
+        item.ta28,
+      ]);
     }
+
+    final totals = _report?.totals;
+
+    await ReportExportService.shareExcel(
+      context: context,
+      title: 'GST Purchase Report Itemwise',
+      fileName: 'gst_purchase_report_itemwise',
+      headers: _kHeaders,
+      rows: rows,
+      totalRow: totals == null ? null : [
+        'Total', '',
+        totals.taxable, totals.ttax, totals.ttotal,
+        totals.tb0, totals.ta0,
+        totals.tb5, totals.ta5,
+        totals.tb12, totals.ta12,
+        totals.tb18, totals.ta18,
+        totals.tb28, totals.ta28,
+      ],
+    );
+  }
+
+  Future<void> _sharePdf() async {
+    final list = _report?.items ?? [];
+    
+    final rows = <List<String>>[];
+    for (var item in list) {
+      rows.add([
+        item.date,
+        item.billNo,
+        _fmtAmt(item.taxable),
+        _fmtAmt(item.ttax),
+        _fmtAmt(item.ttotal),
+        _fmtAmt(item.tb0),
+        _fmtAmt(item.ta0),
+        _fmtAmt(item.tb5),
+        _fmtAmt(item.ta5),
+        _fmtAmt(item.tb12),
+        _fmtAmt(item.ta12),
+        _fmtAmt(item.tb18),
+        _fmtAmt(item.ta18),
+        _fmtAmt(item.tb28),
+        _fmtAmt(item.ta28),
+      ]);
+    }
+
+    final totals = _report?.totals;
+
+    await ReportExportService.sharePdf(
+      context: context,
+      title: 'GST Purchase Report Itemwise',
+      fileName: 'gst_purchase_report_itemwise',
+      headers: _kHeaders,
+      rows: rows,
+      totalRow: totals == null ? null : [
+        'Total', '',
+        _fmtAmt(totals.taxable), _fmtAmt(totals.ttax), _fmtAmt(totals.ttotal),
+        _fmtAmt(totals.tb0), _fmtAmt(totals.ta0),
+        _fmtAmt(totals.tb5), _fmtAmt(totals.ta5),
+        _fmtAmt(totals.tb12), _fmtAmt(totals.ta12),
+        _fmtAmt(totals.tb18), _fmtAmt(totals.ta18),
+        _fmtAmt(totals.tb28), _fmtAmt(totals.ta28),
+      ],
+    );
   }
 
   // ── Cell widgets ────────────────────────────────────────────────────────────
@@ -436,11 +499,18 @@ class _GstPurchaseReportItemwisePageState extends State<GstPurchaseReportItemwis
           ),
           const Expanded(
             child: Text('GST Purchase Report Itemwise',
+                textAlign: TextAlign.center,
                 style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: _AppColors.textDark)),
           ),
           IconButton(
-            icon: const Icon(Icons.share_outlined, size: 20, color: _AppColors.primaryLight),
-            onPressed: _report != null ? _shareCsv : null,
+            icon: const Icon(Icons.share, size: 20, color: _AppColors.primaryLight),
+            onPressed: _report != null ? _shareExcel : null,
+            tooltip: 'Share Excel',
+          ),
+          IconButton(
+            icon: const Icon(Icons.picture_as_pdf, size: 20, color: _AppColors.primaryLight),
+            onPressed: _report != null ? _sharePdf : null,
+            tooltip: 'Share PDF',
           ),
         ]),
       ),

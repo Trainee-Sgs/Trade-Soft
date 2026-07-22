@@ -8,6 +8,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:trade_soft/shared_preference.dart';
+import '../Services/report_export_service.dart';
 
 class _AppColors {
   static const primary      = Color(0xFF0D2B4E);
@@ -358,6 +359,90 @@ class _SupplierSummaryPageState extends State<SupplierSummaryPage> {
 
   // ── List View ──────────────────────────────────────────────────────────────
 
+  Future<void> _shareExcel() async {
+    final list = _report?.data ?? [];
+    
+    final rows = <List<dynamic>>[];
+    for (var item in list) {
+      rows.add([
+        item.sno,
+        item.name,
+        item.mobile,
+        item.amount,
+      ]);
+    }
+
+    await ReportExportService.shareExcel(
+      context: context,
+      title: 'Supplier Summary',
+      fileName: 'supplier_summary_report',
+      headers: ['S.No', 'Supplier Name', 'Mobile', 'Amount (₹)'],
+      rows: rows,
+      totalRow: [
+        '', '', 'TOTAL',
+        _report?.total ?? 0.0,
+      ],
+    );
+  }
+
+  Future<void> _sharePdf() async {
+    final list = _report?.data ?? [];
+    
+    final rows = <List<String>>[];
+    for (var item in list) {
+      rows.add([
+        item.sno.toString(),
+        item.name,
+        item.mobile,
+        'Rs. ${item.amount.toStringAsFixed(2)}',
+      ]);
+    }
+
+    await ReportExportService.sharePdf(
+      context: context,
+      title: 'Supplier Summary',
+      fileName: 'supplier_summary_report',
+      headers: ['S.No', 'Supplier Name', 'Mobile', 'Amount (₹)'],
+      rows: rows,
+      totalRow: [
+        '', '', 'TOTAL',
+        'Rs. ${(_report?.total ?? 0.0).toStringAsFixed(2)}',
+      ],
+    );
+  }
+
+  Widget _backBar() => Container(
+        color: Colors.white,
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
+        child: Row(
+          children: [
+            IconButton(
+              icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 18, color: _AppColors.textDark),
+              onPressed: () => setState(() => _showList = false),
+            ),
+            const Expanded(
+              child: Center(
+                child: Text('Summary',
+                    style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w800,
+                        color: _AppColors.textDark)),
+              ),
+            ),
+            IconButton(
+              icon: const Icon(Icons.share, color: _AppColors.primary, size: 20),
+              onPressed: _shareExcel,
+              tooltip: 'Share Excel',
+            ),
+            IconButton(
+              icon: const Icon(Icons.picture_as_pdf, color: _AppColors.primary, size: 20),
+              onPressed: _sharePdf,
+              tooltip: 'Share PDF',
+            ),
+          ],
+        ),
+      );
+
   Widget _viewListBody() {
     final allData = _report?.data ?? [];
     final filtered = _query.isEmpty
@@ -375,31 +460,7 @@ class _SupplierSummaryPageState extends State<SupplierSummaryPage> {
 
     return Column(
       children: [
-        // Top Back Bar & Title (White style from image)
-        Container(
-          color: Colors.white,
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
-          child: Row(
-            children: [
-              IconButton(
-                icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 18, color: _AppColors.textDark),
-                onPressed: () => setState(() => _showList = false),
-              ),
-              const Expanded(
-                child: Center(
-                  child: Padding(
-                    padding: EdgeInsets.only(right: 48.0),
-                    child: Text('Summary',
-                        style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w800,
-                            color: _AppColors.textDark)),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
+        _backBar(),
 
         // Search bar & Records count (No borders, light fill)
         Container(
@@ -583,22 +644,24 @@ class _SupplierSummaryPageState extends State<SupplierSummaryPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: _AppColors.bg,
-      body: Column(
-        children: [
-          Expanded(
-            child: AnimatedSwitcher(
-              duration: const Duration(milliseconds: 250),
-              layoutBuilder: (currentChild, previousChildren) => Stack(
-                alignment: Alignment.topCenter,
-                children: [
-                  ...previousChildren,
-                  if (currentChild != null) currentChild,
-                ],
+      body: SafeArea(
+        child: Column(
+          children: [
+            Expanded(
+              child: AnimatedSwitcher(
+                duration: const Duration(milliseconds: 250),
+                layoutBuilder: (currentChild, previousChildren) => Stack(
+                  alignment: Alignment.topCenter,
+                  children: [
+                    ...previousChildren,
+                    if (currentChild != null) currentChild,
+                  ],
+                ),
+                child: _showList ? _viewListBody() : _filterFormBody(),
               ),
-              child: _showList ? _viewListBody() : _filterFormBody(),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

@@ -1,13 +1,9 @@
 import 'dart:convert';
-import 'package:excel/excel.dart' hide Border;
-import 'package:pdf/widgets.dart' as pw;
-import 'package:pdf/pdf.dart';
-import 'dart:io';
 import 'package:flutter/material.dart';
+import '../Services/http_service.dart';
 import 'package:http/http.dart' as http;
-import 'package:path_provider/path_provider.dart';
-import 'package:share_plus/share_plus.dart';
 import 'package:trade_soft/shared_preference.dart';
+import '../Services/report_export_service.dart';
 
 // ══════════════════════════════════════════════════════════════════════════════
 //  GST SALES REPORT HSN WISE PAGE
@@ -171,7 +167,7 @@ class _GstSalesReportHsnWisePageState extends State<GstSalesReportHsnWisePage> {
   Future<void> _fetchCategories() async {
     try {
       final s = await _session();
-      final res = await http.post(
+      final res = await HttpService.post(
         Uri.parse('https://tradesoft.co.in/api/mobile/index.php'),
         headers: {'Content-Type': 'application/x-www-form-urlencoded'},
         body: {'type': '77', ...s, 'form': 'sm_main_form_26', 'select': 'id,name'},
@@ -241,31 +237,6 @@ class _GstSalesReportHsnWisePageState extends State<GstSalesReportHsnWisePage> {
       count++;
     }
     return '$result$decPart';
-  }
-
-
-  // ── Share ────────────────────────────────═══════════════════════════════════
-  Future<void> _shareCsv() async {
-    if (_report == null) return;
-    try {
-      String csv = '${_kHeaders.join(',')}\n';
-      final list = _report!.items;
-      final filtered = _selectedCategory == null
-          ? list
-          : list.where((item) => item.pcat == _selectedCategory!.id).toList();
-
-      for (final item in filtered) {
-        csv += '"${item.hsn}","${item.cat}","${item.taxType}",${item.qty},${item.taxable},${item.cgst},${item.sgst},${item.igst},${item.total}\n';
-      }
-      csv += ',,,TOTAL,${filtered.fold(0.0, (a, b) => a + b.taxable)},${filtered.fold(0.0, (a, b) => a + b.cgst)},${filtered.fold(0.0, (a, b) => a + b.sgst)},${filtered.fold(0.0, (a, b) => a + b.igst)},${filtered.fold(0.0, (a, b) => a + b.total)}\n';
-
-      final dir  = await getTemporaryDirectory();
-      final file = File('${dir.path}/gst_sales_report_hsnwise.csv');
-      await file.writeAsString(csv, encoding: utf8);
-      await Share.shareXFiles([XFile(file.path, mimeType: 'text/csv')], subject: 'GST Sales Report HSN wise');
-    } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('CSV error: $e')));
-    }
   }
 
   // ── Cell widgets ────────────────────────────────────────────────────────────
@@ -436,8 +407,14 @@ class _GstSalesReportHsnWisePageState extends State<GstSalesReportHsnWisePage> {
                 style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: _AppColors.textDark)),
           ),
           IconButton(
-            icon: const Icon(Icons.share_outlined, size: 20, color: _AppColors.primaryLight),
-            onPressed: _report != null ? _shareCsv : null,
+            icon: const Icon(Icons.share, size: 20, color: _AppColors.primaryLight),
+            onPressed: _report != null ? _shareExcel : null,
+            tooltip: 'Share Excel',
+          ),
+          IconButton(
+            icon: const Icon(Icons.picture_as_pdf, size: 20, color: _AppColors.primaryLight),
+            onPressed: _report != null ? _sharePdf : null,
+            tooltip: 'Share PDF',
           ),
         ]),
       ),
@@ -559,6 +536,72 @@ class _GstSalesReportHsnWisePageState extends State<GstSalesReportHsnWisePage> {
           ]),
         ),
     ]);
+  }
+
+  Future<void> _shareExcel() async {
+    final list = _report?.items ?? [];
+    
+    final rows = <List<dynamic>>[];
+    for (var item in list) {
+      rows.add([
+        item.hsn,
+        item.cat,
+        item.taxType,
+        item.qty,
+        item.taxable,
+        item.cgst,
+        item.sgst,
+        item.igst,
+        item.total,
+      ]);
+    }
+
+    final r = _report;
+
+    await ReportExportService.shareExcel(
+      context: context,
+      title: 'GST Sales Report HSN wise',
+      fileName: 'gst_sales_report_hsnwise',
+      headers: ['HSN', 'CAT', 'TAX', 'QTY', 'TAXABLE', 'CGST', 'SGST', 'IGST', 'TOTAL'],
+      rows: rows,
+      totalRow: r == null ? null : [
+        'Total', '', '', '',
+        r.totalTaxable, r.totalCgst, r.totalSgst, r.totalIgst, r.total,
+      ],
+    );
+  }
+
+  Future<void> _sharePdf() async {
+    final list = _report?.items ?? [];
+    
+    final rows = <List<String>>[];
+    for (var item in list) {
+      rows.add([
+        item.hsn,
+        item.cat.isEmpty ? '-' : item.cat,
+        '${item.taxType}%',
+        item.qty.toString(),
+        _fmtAmt(item.taxable),
+        _fmtAmt(item.cgst),
+        _fmtAmt(item.sgst),
+        _fmtAmt(item.igst),
+        _fmtAmt(item.total),
+      ]);
+    }
+
+    final r = _report;
+
+    await ReportExportService.sharePdf(
+      context: context,
+      title: 'GST Sales Report HSN wise',
+      fileName: 'gst_sales_report_hsnwise',
+      headers: ['HSN', 'CAT', 'TAX', 'QTY', 'TAXABLE', 'CGST', 'SGST', 'IGST', 'TOTAL'],
+      rows: rows,
+      totalRow: r == null ? null : [
+        'Total', '', '', '',
+        _fmtAmt(r.totalTaxable), _fmtAmt(r.totalCgst), _fmtAmt(r.totalSgst), _fmtAmt(r.totalIgst), _fmtAmt(r.total),
+      ],
+    );
   }
 
   @override

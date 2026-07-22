@@ -1,13 +1,11 @@
 import 'dart:convert';
-import 'package:excel/excel.dart' hide Border;
+
+import '../Services/http_service.dart';
 import 'package:pdf/widgets.dart' as pw;
-import 'package:pdf/pdf.dart';
-import 'package:share_plus/share_plus.dart';
-import 'package:path_provider/path_provider.dart';
-import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:trade_soft/shared_preference.dart';
+import '../Services/report_export_service.dart';
 
 // ══════════════════════════════════════════════════════════════════════════════
 //  GSTR-3B DETAIL REPORT PAGE
@@ -166,7 +164,7 @@ class _Gstr3bDetailReportPageState extends State<Gstr3bDetailReportPage> {
       };
 
       debugPrint('[GSTR-3B Detail Report] Request: $body');
-      final response = await http.post(
+      final response = await HttpService.post(
         Uri.parse('https://tradesoft.co.in/api/mobile/index.php'),
         body: body,
       ).timeout(const Duration(seconds: 20));
@@ -367,7 +365,19 @@ class _Gstr3bDetailReportPageState extends State<Gstr3bDetailReportPage> {
           child: Row(
             children: [
               IconButton(icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 18, color: _AppColors.primary), onPressed: () => setState(() => _showList = false)),
-              const Expanded(child: Center(child: Padding(padding: EdgeInsets.only(right: 48.0), child: Text('GSTR-3B(Detail) Report', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: _AppColors.textDark))))),
+              const Expanded(
+                child: Text('GSTR-3B(Detail) Report', textAlign: TextAlign.center, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: _AppColors.textDark)),
+              ),
+              IconButton(
+                icon: const Icon(Icons.share, size: 20, color: _AppColors.primaryLight),
+                onPressed: _shareExcel,
+                tooltip: 'Share Excel',
+              ),
+              IconButton(
+                icon: const Icon(Icons.picture_as_pdf, size: 20, color: _AppColors.primaryLight),
+                onPressed: _sharePdf,
+                tooltip: 'Share PDF',
+              ),
             ],
           ),
         ),
@@ -517,6 +527,92 @@ class _Gstr3bDetailReportPageState extends State<Gstr3bDetailReportPage> {
               ],
             ),
           ),
+      ],
+    );
+  }
+
+  Future<void> _shareExcel() async {
+    final list = _report?.items ?? [];
+    
+    final rows = <List<dynamic>>[];
+    for (var item in list) {
+      rows.add([
+        item.particulars,
+        item.category.isEmpty ? '-' : item.category,
+        '${item.taxRate.toStringAsFixed(0)}%',
+        item.taxable,
+        item.cgst,
+        item.sgst,
+        item.igst,
+        item.total,
+      ]);
+    }
+
+    double sumTaxable = 0, sumCgst = 0, sumSgst = 0, sumIgst = 0, sumTotal = 0;
+    for (var i in list) {
+      sumTaxable += i.taxable;
+      sumCgst += i.cgst;
+      sumSgst += i.sgst;
+      sumIgst += i.igst;
+      sumTotal += i.total;
+    }
+
+    await ReportExportService.shareExcel(
+      context: context,
+      title: 'GSTR-3B(Detail) Report',
+      fileName: 'gstr3b_detail_report',
+      headers: ['PARTICULARS', 'CATEGORY', 'TAX RATE', 'TAXABLE VALUE (₹)', 'CGST (₹)', 'SGST (₹)', 'IGST (₹)', 'TOTAL (₹)'],
+      rows: rows,
+      totalRow: [
+        'Total', '', '',
+        sumTaxable,
+        sumCgst,
+        sumSgst,
+        sumIgst,
+        sumTotal,
+      ],
+    );
+  }
+
+  Future<void> _sharePdf() async {
+    final list = _report?.items ?? [];
+    
+    final rows = <List<String>>[];
+    for (var item in list) {
+      rows.add([
+        item.particulars,
+        item.category.isEmpty ? '-' : item.category,
+        '${item.taxRate.toStringAsFixed(0)}%',
+        _fmtAmt(item.taxable),
+        _fmtAmt(item.cgst),
+        _fmtAmt(item.sgst),
+        _fmtAmt(item.igst),
+        _fmtAmt(item.total),
+      ]);
+    }
+
+    double sumTaxable = 0, sumCgst = 0, sumSgst = 0, sumIgst = 0, sumTotal = 0;
+    for (var i in list) {
+      sumTaxable += i.taxable;
+      sumCgst += i.cgst;
+      sumSgst += i.sgst;
+      sumIgst += i.igst;
+      sumTotal += i.total;
+    }
+
+    await ReportExportService.sharePdf(
+      context: context,
+      title: 'GSTR-3B(Detail) Report',
+      fileName: 'gstr3b_detail_report',
+      headers: ['PARTICULARS', 'CATEGORY', 'TAX RATE', 'TAXABLE VALUE', 'CGST', 'SGST', 'IGST', 'TOTAL'],
+      rows: rows,
+      totalRow: [
+        'Total', '', '',
+        _fmtAmt(sumTaxable),
+        _fmtAmt(sumCgst),
+        _fmtAmt(sumSgst),
+        _fmtAmt(sumIgst),
+        _fmtAmt(sumTotal),
       ],
     );
   }

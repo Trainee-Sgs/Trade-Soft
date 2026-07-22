@@ -1,4 +1,7 @@
 import 'dart:convert';
+
+import '../Services/http_service.dart';
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:trade_soft/shared_preference.dart';
@@ -324,7 +327,7 @@ class _ReceiptTransactionPageState extends State<ReceiptTransactionPage> {
       final ln = session['ln']?.toString() ?? '123';
 
       // 1. Fetch Ledgers
-      final ledgerRes = await http.post(
+      final ledgerRes = await HttpService.post(
         Uri.parse('https://tradesoft.co.in/api/mobile/index.php'),
         headers: {'Content-Type': 'application/x-www-form-urlencoded'},
         body: {
@@ -358,7 +361,7 @@ class _ReceiptTransactionPageState extends State<ReceiptTransactionPage> {
       }
 
       // 2. Fetch Accounts
-      final payMethodRes = await http.post(
+      final payMethodRes = await HttpService.post(
         Uri.parse('https://tradesoft.co.in/api/mobile/index.php'),
         headers: {'Content-Type': 'application/x-www-form-urlencoded'},
         body: {
@@ -393,7 +396,7 @@ class _ReceiptTransactionPageState extends State<ReceiptTransactionPage> {
       }
 
       // 3. Fetch Pay Types (type 71)
-      final payTypeRes = await http.post(
+      final payTypeRes = await HttpService.post(
         Uri.parse('https://tradesoft.co.in/api/mobile/index.php'),
         headers: {'Content-Type': 'application/x-www-form-urlencoded'},
         body: {
@@ -445,7 +448,7 @@ class _ReceiptTransactionPageState extends State<ReceiptTransactionPage> {
       final lt = session['lt']?.toString() ?? '123';
       final ln = session['ln']?.toString() ?? '123';
 
-      final response = await http.post(
+      final response = await HttpService.post(
         Uri.parse('https://tradesoft.co.in/api/mobile/index.php'),
         headers: {'Content-Type': 'application/x-www-form-urlencoded'},
         body: {
@@ -528,7 +531,7 @@ class _ReceiptTransactionPageState extends State<ReceiptTransactionPage> {
       final lt = session['lt']?.toString() ?? '123';
       final ln = session['ln']?.toString() ?? '123';
 
-      final response = await http.post(
+      final response = await HttpService.post(
         Uri.parse('https://tradesoft.co.in/api/mobile/index.php'),
         headers: {'Content-Type': 'application/x-www-form-urlencoded'},
         body: {
@@ -590,7 +593,7 @@ class _ReceiptTransactionPageState extends State<ReceiptTransactionPage> {
       final lt = session['lt']?.toString() ?? '123';
       final ln = session['ln']?.toString() ?? '123';
 
-      final response = await http.post(
+      final response = await HttpService.post(
         Uri.parse('https://tradesoft.co.in/api/mobile/index.php'),
         headers: {'Content-Type': 'application/x-www-form-urlencoded'},
         body: {
@@ -633,7 +636,7 @@ class _ReceiptTransactionPageState extends State<ReceiptTransactionPage> {
       final lt = session['lt']?.toString() ?? '123';
       final ln = session['ln']?.toString() ?? '123';
 
-      final response = await http.post(
+      final response = await HttpService.post(
         Uri.parse('https://tradesoft.co.in/api/mobile/index.php'),
         headers: {'Content-Type': 'application/x-www-form-urlencoded'},
         body: {
@@ -658,17 +661,20 @@ class _ReceiptTransactionPageState extends State<ReceiptTransactionPage> {
             bills.add(bill);
             totalLeftToAllocate += bill.leftToAllocate;
           }
-          // totalBalance calculation removed in favor of API 90
           setState(() {
             for (var old in _pendingBills) {
               old.controller.dispose();
             }
             _pendingBills = bills;
+            if (bills.isNotEmpty) {
+              _balanceCtrl.text = totalLeftToAllocate.toStringAsFixed(2);
+            }
           });
           _autoAllocate();
           
-          // Call the API 90 to fetch the balance text field
-          await _fetchBalance();
+          if (bills.isEmpty) {
+            await _fetchBalance();
+          }
         }
       }
     } catch (e) {
@@ -712,6 +718,12 @@ class _ReceiptTransactionPageState extends State<ReceiptTransactionPage> {
     _amountCtrl.text = sum > 0 ? sum.toStringAsFixed(2) : '';
     _amountCtrl.addListener(_autoAllocate);
     setState(() {});
+  }
+
+  double get _computedRemainingBalance {
+    final initialBal = double.tryParse(_balanceCtrl.text) ?? 0.0;
+    final amt = double.tryParse(_amountCtrl.text) ?? 0.0;
+    return initialBal - amt;
   }
 
   // ── Save Receipt ───────────────────────────────────────────────────────────
@@ -765,7 +777,7 @@ class _ReceiptTransactionPageState extends State<ReceiptTransactionPage> {
         'data': jsonEncode(allocations),
       };
 
-      final response = await http.post(
+      final response = await HttpService.post(
         Uri.parse('https://tradesoft.co.in/api/mobile/index.php'),
         headers: {'Content-Type': 'application/x-www-form-urlencoded'},
         body: body,
@@ -789,7 +801,7 @@ class _ReceiptTransactionPageState extends State<ReceiptTransactionPage> {
             date: _fmt(_date),
             chequeDate: _fmt(_chequeDate),
             amount: double.tryParse(_amountCtrl.text) ?? 0,
-            balance: double.tryParse(_balanceCtrl.text) ?? 0,
+            balance: _computedRemainingBalance,
             remarks: _remarksCtrl.text.trim(),
           );
 
@@ -1313,6 +1325,32 @@ class _ReceiptTransactionPageState extends State<ReceiptTransactionPage> {
                     hasError: _amountError,
                     onChange: () => setState(() => _amountError = false),
                   ),
+                  if (_balanceCtrl.text.isNotEmpty || _amountCtrl.text.isNotEmpty) ...[
+                    const SizedBox(height: 6),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const Text(
+                          'Remaining Balance:',
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w500,
+                            color: AppColors.textMid,
+                          ),
+                        ),
+                        Text(
+                          '\u20B9 ${_computedRemainingBalance.toStringAsFixed(2)}',
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w700,
+                            color: _computedRemainingBalance < 0
+                                ? AppColors.red
+                                : AppColors.green,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
                 ],
               ),
               const SizedBox(height: 12),
@@ -1955,7 +1993,7 @@ class _ReceiptDetailSheetState extends State<_ReceiptDetailSheet> {
       final lt = session['lt']?.toString() ?? '123';
       final ln = session['ln']?.toString() ?? '123';
 
-      final response = await http.post(
+      final response = await HttpService.post(
         Uri.parse('https://tradesoft.co.in/api/mobile/index.php'),
         headers: {'Content-Type': 'application/x-www-form-urlencoded'},
         body: {

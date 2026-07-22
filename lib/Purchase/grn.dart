@@ -43,7 +43,17 @@ class GrnItem {
   double get qty        => double.tryParse(qtyCtrl.text)        ?? 0;
   double get discVal    => double.tryParse(discCtrl.text)       ?? 0;
   double get taxRate    => double.tryParse(taxPct)              ?? 0;
-  double get discAmt    => discVal;
+  bool get isDiscPercent {
+    final t = discType.trim().toLowerCase();
+    return t == '%' || t.contains('%') || t.contains('percent');
+  }
+
+  double get discAmt {
+    if (isDiscPercent) {
+      return (price * qty) * (discVal / 100);
+    }
+    return discVal;
+  }
 
   double get taxableAmt {
     if (isIncludeTax) {

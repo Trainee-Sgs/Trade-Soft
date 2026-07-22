@@ -1,11 +1,6 @@
 import 'dart:convert';
-import 'package:excel/excel.dart' hide Border;
-import 'package:pdf/widgets.dart' as pw;
-import 'package:pdf/pdf.dart';
-import 'package:share_plus/share_plus.dart';
-import 'package:path_provider/path_provider.dart';
-import 'dart:io';
 import 'package:flutter/material.dart';
+import '../Services/http_service.dart';
 import 'package:http/http.dart' as http;
 import 'package:trade_soft/shared_preference.dart';
 import '../Services/report_export_service.dart';
@@ -163,7 +158,7 @@ class _ProductWiseSalesPageState extends State<ProductWiseSalesPage> {
         'ln': (ln == 0.0) ? '145' : ln.toString(),
       };
 
-      final response = await http.post(
+      final response = await HttpService.post(
         Uri.parse('https://tradesoft.co.in/api/mobile/index.php'),
         body: body,
       );
@@ -205,7 +200,7 @@ class _ProductWiseSalesPageState extends State<ProductWiseSalesPage> {
         'select': 'id,name',
       };
 
-      final response = await http.post(
+      final response = await HttpService.post(
         Uri.parse('https://tradesoft.co.in/api/mobile/index.php'),
         body: body,
       );

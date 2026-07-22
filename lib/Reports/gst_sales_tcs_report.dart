@@ -1,13 +1,10 @@
 import 'dart:convert';
-import 'package:excel/excel.dart' hide Border;
-import 'package:pdf/widgets.dart' as pw;
-import 'package:pdf/pdf.dart';
-import 'package:share_plus/share_plus.dart';
-import 'package:path_provider/path_provider.dart';
-import 'dart:io';
 import 'package:flutter/material.dart';
+
+import '../Services/http_service.dart';
 import 'package:http/http.dart' as http;
 import 'package:trade_soft/shared_preference.dart';
+import '../Services/report_export_service.dart';
 
 // ══════════════════════════════════════════════════════════════════════════════
 //  GST SALES TCS REPORT PAGE
@@ -297,7 +294,7 @@ class _GstSalesTcsReportPageState extends State<GstSalesTcsReportPage> {
       };
 
       debugPrint('[GST Sales TCS Report] Request payload: $body');
-      final response = await http.post(
+      final response = await HttpService.post(
         Uri.parse('https://tradesoft.co.in/api/mobile/index.php'),
         body: body,
       ).timeout(const Duration(seconds: 20));
@@ -646,19 +643,25 @@ class _GstSalesTcsReportPageState extends State<GstSalesTcsReportPage> {
                 onPressed: () => setState(() => _showList = false),
               ),
               const Expanded(
-                child: Center(
-                  child: Padding(
-                    padding: EdgeInsets.only(right: 48.0),
-                    child: Text(
-                      'GST Sales TCS Report',
-                      style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
-                        color: _AppColors.textDark,
-                      ),
-                    ),
+                child: Text(
+                  'GST Sales TCS Report',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    color: _AppColors.textDark,
                   ),
                 ),
+              ),
+              IconButton(
+                icon: const Icon(Icons.share, size: 20, color: _AppColors.primaryLight),
+                onPressed: _report != null ? _shareExcel : null,
+                tooltip: 'Share Excel',
+              ),
+              IconButton(
+                icon: const Icon(Icons.picture_as_pdf, size: 20, color: _AppColors.primaryLight),
+                onPressed: _report != null ? _sharePdf : null,
+                tooltip: 'Share PDF',
               ),
             ],
           ),
@@ -918,6 +921,78 @@ class _GstSalesTcsReportPageState extends State<GstSalesTcsReportPage> {
               ],
             ),
           ),
+      ],
+    );
+  }
+
+  Future<void> _shareExcel() async {
+    final list = _report?.items ?? [];
+    
+    final rows = <List<dynamic>>[];
+    for (var item in list) {
+      rows.add([
+        item.date,
+        item.billNo,
+        item.name,
+        item.gst,
+        item.taxable,
+        item.cgst,
+        item.sgst,
+        item.igst,
+        item.tcs,
+        item.total,
+      ]);
+    }
+
+    final totals = _report?.totals;
+
+    await ReportExportService.shareExcel(
+      context: context,
+      title: 'GST Sales TCS Report',
+      fileName: 'gst_sales_tcs_report',
+      headers: [
+        'DATE', 'BILL NO', 'NAME', 'GSTIN', 'TAXABLE', 'CGST', 'SGST', 'IGST', 'TCS', 'TOTAL'
+      ],
+      rows: rows,
+      totalRow: totals == null ? null : [
+        'Total', '', '', '',
+        totals.totalTaxable, totals.totalCgst, totals.totalSgst, totals.totalIgst, totals.totalTcs, totals.total,
+      ],
+    );
+  }
+
+  Future<void> _sharePdf() async {
+    final list = _report?.items ?? [];
+    
+    final rows = <List<String>>[];
+    for (var item in list) {
+      rows.add([
+        item.date,
+        item.billNo,
+        item.name,
+        item.gst.isEmpty ? '-' : item.gst,
+        _fmtAmt(item.taxable),
+        _fmtAmt(item.cgst),
+        _fmtAmt(item.sgst),
+        _fmtAmt(item.igst),
+        _fmtAmt(item.tcs),
+        _fmtAmt(item.total),
+      ]);
+    }
+
+    final totals = _report?.totals;
+
+    await ReportExportService.sharePdf(
+      context: context,
+      title: 'GST Sales TCS Report',
+      fileName: 'gst_sales_tcs_report',
+      headers: [
+        'DATE', 'BILL NO', 'NAME', 'GSTIN', 'TAXABLE', 'CGST', 'SGST', 'IGST', 'TCS', 'TOTAL'
+      ],
+      rows: rows,
+      totalRow: totals == null ? null : [
+        'Total', '', '', '',
+        _fmtAmt(totals.totalTaxable), _fmtAmt(totals.totalCgst), _fmtAmt(totals.totalSgst), _fmtAmt(totals.totalIgst), _fmtAmt(totals.totalTcs), _fmtAmt(totals.total),
       ],
     );
   }

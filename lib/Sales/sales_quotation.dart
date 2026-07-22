@@ -96,7 +96,15 @@ class QuotationItem {
   double get disc => double.tryParse(discCtrl.text) ?? 0;
   double get taxPct => double.tryParse(tax) ?? 0;
   double get subtotal => price * qty;
-  double get discAmt => discType == '%' ? subtotal * disc / 100 : disc;
+  bool get isDiscPercent {
+    final t = discType.trim().toLowerCase();
+    if (t == '2' || t == '₹' || t == 'rs' || t == 'inr' || t.contains('rupee') || t.contains('amt') || t.contains('amount') || t.contains('flat') || t.contains('fixed')) {
+      return false;
+    }
+    return t == '%' || t == '1' || t.contains('%') || t.contains('percent') || t.contains('per') || t.contains('p');
+  }
+
+  double get discAmt => isDiscPercent ? subtotal * disc / 100 : disc;
 
   double get taxableSubTotal {
     if (isIncludeTax) {

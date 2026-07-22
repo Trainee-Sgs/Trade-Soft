@@ -1,4 +1,7 @@
 import 'dart:convert';
+
+import '../Services/http_service.dart';
+import 'dart:convert';
 import 'package:excel/excel.dart' hide Border;
 import 'package:pdf/widgets.dart' as pw;
 import 'package:pdf/pdf.dart';
@@ -8,6 +11,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:trade_soft/shared_preference.dart';
+import '../Services/report_export_service.dart';
 
 // ══════════════════════════════════════════════════════════════════════════════
 //  TRIAL BALANCE REPORT PAGE
@@ -143,7 +147,7 @@ class _TrialBalancePageState extends State<TrialBalancePage> {
       };
 
       debugPrint('[Trial Balance] Request payload: $body');
-      final response = await http.post(
+      final response = await HttpService.post(
         Uri.parse('https://tradesoft.co.in/api/mobile/index.php'),
         body: body,
       ).timeout(const Duration(seconds: 20));
@@ -373,6 +377,95 @@ class _TrialBalancePageState extends State<TrialBalancePage> {
         child: Text(text, textAlign: alignRight ? TextAlign.right : TextAlign.left, style: TextStyle(fontSize: 11, fontWeight: isBold ? FontWeight.bold : FontWeight.w500, color: color ?? _AppColors.textDark)),
       );
 
+  Future<void> _shareExcel() async {
+    final list = _report?.items ?? [];
+    
+    final rows = <List<dynamic>>[];
+    for (var item in list) {
+      rows.add([
+        item.section,
+        item.part,
+        item.debit,
+        item.credit,
+      ]);
+    }
+
+    await ReportExportService.shareExcel(
+      context: context,
+      title: 'Trial Balance',
+      fileName: 'trial_balance_report',
+      headers: ['Section', 'Particulars', 'Debit', 'Credit'],
+      rows: rows,
+      totalRow: [
+        '', 'TOTAL',
+        _report?.totalDebit ?? 0.0,
+        _report?.totalCredit ?? 0.0,
+      ],
+    );
+  }
+
+  Future<void> _sharePdf() async {
+    final list = _report?.items ?? [];
+    
+    final rows = <List<String>>[];
+    for (var item in list) {
+      rows.add([
+        item.section,
+        item.part,
+        item.debit == 0 ? '' : 'Rs. ${item.debit.toStringAsFixed(2)}',
+        item.credit == 0 ? '' : 'Rs. ${item.credit.toStringAsFixed(2)}',
+      ]);
+    }
+
+    await ReportExportService.sharePdf(
+      context: context,
+      title: 'Trial Balance',
+      fileName: 'trial_balance_report',
+      headers: ['Section', 'Particulars', 'Debit', 'Credit'],
+      rows: rows,
+      totalRow: [
+        '', 'TOTAL',
+        'Rs. ${(_report?.totalDebit ?? 0.0).toStringAsFixed(2)}',
+        'Rs. ${(_report?.totalCredit ?? 0.0).toStringAsFixed(2)}',
+      ],
+    );
+  }
+
+  Widget _backBar() => Container(
+        color: Colors.white,
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+        child: Row(
+          children: [
+            IconButton(
+              icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 18, color: _AppColors.textDark),
+              onPressed: () => setState(() => _showList = false),
+            ),
+            const Expanded(
+              child: Center(
+                child: Text(
+                  'Trial Balance',
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    color: _AppColors.textDark,
+                  ),
+                ),
+              ),
+            ),
+            IconButton(
+              icon: const Icon(Icons.share, color: _AppColors.primary, size: 20),
+              onPressed: _shareExcel,
+              tooltip: 'Share Excel',
+            ),
+            IconButton(
+              icon: const Icon(Icons.picture_as_pdf, color: _AppColors.primary, size: 20),
+              onPressed: _sharePdf,
+              tooltip: 'Share PDF',
+            ),
+          ],
+        ),
+      );
+
   Widget _viewListBody() {
     final sw = MediaQuery.of(context).size.width;
     final sh = MediaQuery.of(context).size.height;
@@ -417,33 +510,7 @@ class _TrialBalancePageState extends State<TrialBalancePage> {
 
     return Column(
       children: [
-        Container(
-          color: Colors.white,
-          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
-          child: Row(
-            children: [
-              IconButton(
-                icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 18, color: _AppColors.textDark),
-                onPressed: () => setState(() => _showList = false),
-              ),
-              const Expanded(
-                child: Center(
-                  child: Padding(
-                    padding: EdgeInsets.only(right: 48.0),
-                    child: Text(
-                      'Trial Balance',
-                      style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
-                        color: _AppColors.textDark,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
+        _backBar(),
         const Divider(height: 1, thickness: 1, color: _AppColors.border),
 
         Container(
@@ -618,9 +685,11 @@ class _TrialBalancePageState extends State<TrialBalancePage> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: _AppColors.bg,
-      body: AnimatedSwitcher(
-        duration: const Duration(milliseconds: 250),
-        child: _showList ? _viewListBody() : _addNewBody(),
+      body: SafeArea(
+        child: AnimatedSwitcher(
+          duration: const Duration(milliseconds: 250),
+          child: _showList ? _viewListBody() : _addNewBody(),
+        ),
       ),
     );
   }

@@ -1,11 +1,6 @@
 import 'dart:convert';
-import 'package:excel/excel.dart' hide Border;
-import 'package:pdf/widgets.dart' as pw;
-import 'package:pdf/pdf.dart';
-import 'package:share_plus/share_plus.dart';
-import 'package:path_provider/path_provider.dart';
-import 'dart:io';
 import 'package:flutter/material.dart';
+import '../Services/http_service.dart';
 import 'package:http/http.dart' as http;
 import 'package:trade_soft/shared_preference.dart';
 import '../Services/report_export_service.dart';
@@ -150,7 +145,7 @@ class _DatewiseSalesPageState extends State<DatewiseSalesPage> {
         'ln': (ln == 0.0) ? '77.7600' : ln.toString(),
       };
 
-      final response = await http.post(
+      final response = await HttpService.post(
         Uri.parse('https://tradesoft.co.in/api/mobile/index.php'),
         body: body,
       );
@@ -192,7 +187,7 @@ class _DatewiseSalesPageState extends State<DatewiseSalesPage> {
         'select': 'id,name',
       };
 
-      final response = await http.post(
+      final response = await HttpService.post(
         Uri.parse('https://tradesoft.co.in/api/mobile/index.php'),
         body: body,
       );
@@ -944,14 +939,13 @@ class _DatewiseSalesPageState extends State<DatewiseSalesPage> {
       backgroundColor: _AppColors.bg,
       resizeToAvoidBottomInset: true,
       body: SafeArea(
-        top: false,
         child: AnimatedSwitcher(
           duration: const Duration(milliseconds: 250),
           layoutBuilder: (currentChild, previousChildren) => Stack(
                 alignment: Alignment.topLeft,
                 children: [
                   ...previousChildren,
-                  ?currentChild,
+                  if (currentChild != null) currentChild,
                 ],
               ),
           child: _showList ? _viewListBody() : _addNewBody(),

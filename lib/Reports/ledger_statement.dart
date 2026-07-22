@@ -1,4 +1,7 @@
 import 'dart:convert';
+
+import '../Services/http_service.dart';
+import 'dart:convert';
 import 'package:excel/excel.dart' hide Border;
 import 'package:pdf/widgets.dart' as pw;
 import 'package:pdf/pdf.dart';
@@ -8,6 +11,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:trade_soft/shared_preference.dart';
+import '../Services/report_export_service.dart';
 
 // ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ 
 //  LEDGER STATEMENT PAGE
@@ -190,7 +194,7 @@ class _LedgerStatementPageState extends State<LedgerStatementPage> {
       };
 
       debugPrint('[Ledger Statement] Fetch Ledgers body: $body');
-      final response = await http.post(
+      final response = await HttpService.post(
         Uri.parse('https://tradesoft.co.in/api/mobile/index.php'),
         headers: {'Content-Type': 'application/x-www-form-urlencoded'},
         body: body,
@@ -744,6 +748,74 @@ class _LedgerStatementPageState extends State<LedgerStatementPage> {
   }
 
   // ── Back Bar ───────────────────────────────────────────────────────────────
+  Future<void> _shareExcel() async {
+    final list = _report?.data ?? [];
+    
+    final rows = <List<dynamic>>[
+      ['', '', '', 'Opening Balance', '', '', _report?.openingBalance ?? 0.0],
+    ];
+    
+    for (var item in list) {
+      rows.add([
+        item.date,
+        item.ref,
+        item.transType,
+        item.particulars,
+        item.debit,
+        item.credit,
+        item.balance,
+      ]);
+    }
+
+    await ReportExportService.shareExcel(
+      context: context,
+      title: 'Ledger Statement',
+      fileName: 'ledger_statement_report',
+      headers: ['Date', 'Ref', 'Type', 'Particulars', 'Debit', 'Credit', 'Balance'],
+      rows: rows,
+      totalRow: [
+        '', '', '', 'TOTAL',
+        _report?.totalDebit ?? 0.0,
+        _report?.totalCredit ?? 0.0,
+        _report?.closingBalance ?? 0.0,
+      ],
+    );
+  }
+
+  Future<void> _sharePdf() async {
+    final list = _report?.data ?? [];
+    
+    final rows = <List<String>>[
+      ['', '', '', 'Opening Balance', '', '', 'Rs. ${(_report?.openingBalance ?? 0.0).toStringAsFixed(2)}'],
+    ];
+    
+    for (var item in list) {
+      rows.add([
+        item.date,
+        item.ref,
+        item.transType,
+        item.particulars,
+        item.debit == 0 ? '' : 'Rs. ${item.debit.toStringAsFixed(2)}',
+        item.credit == 0 ? '' : 'Rs. ${item.credit.toStringAsFixed(2)}',
+        'Rs. ${item.balance.toStringAsFixed(2)}',
+      ]);
+    }
+
+    await ReportExportService.sharePdf(
+      context: context,
+      title: 'Ledger Statement',
+      fileName: 'ledger_statement_report',
+      headers: ['Date', 'Ref', 'Type', 'Particulars', 'Debit', 'Credit', 'Balance'],
+      rows: rows,
+      totalRow: [
+        '', '', '', 'TOTAL',
+        'Rs. ${(_report?.totalDebit ?? 0.0).toStringAsFixed(2)}',
+        'Rs. ${(_report?.totalCredit ?? 0.0).toStringAsFixed(2)}',
+        'Rs. ${(_report?.closingBalance ?? 0.0).toStringAsFixed(2)}',
+      ],
+    );
+  }
+
   Widget _backBar() => Container(
         color: Colors.white,
         padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
@@ -757,7 +829,28 @@ class _LedgerStatementPageState extends State<LedgerStatementPage> {
               ),
               onPressed: () => setState(() => _showList = false),
             ),
-            
+            const Expanded(
+              child: Center(
+                child: Text(
+                  'Ledger Statement',
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    color: _AppColors.textDark,
+                  ),
+                ),
+              ),
+            ),
+            IconButton(
+              icon: const Icon(Icons.share, color: _AppColors.primary, size: 20),
+              onPressed: _shareExcel,
+              tooltip: 'Share Excel',
+            ),
+            IconButton(
+              icon: const Icon(Icons.picture_as_pdf, color: _AppColors.primary, size: 20),
+              onPressed: _sharePdf,
+              tooltip: 'Share PDF',
+            ),
           ],
         ),
       );
@@ -895,30 +988,6 @@ class _LedgerStatementPageState extends State<LedgerStatementPage> {
               ],
             ),
           ),
-          if (_report != null)
-            Container(
-              color: Colors.white,
-              padding: EdgeInsets.fromLTRB(sw * 0.040, 0, sw * 0.040, sh * 0.016),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  summaryItem(
-                    'OPENING',
-                    _report!.openingBalance,
-                    _AppColors.primaryLight,
-                  ),
-                  summaryItem('DEBIT', _report!.totalDebit, _AppColors.red),
-                  summaryItem('CREDIT', _report!.totalCredit, _AppColors.green),
-                  summaryItem(
-                    'CLOSING',
-                    _report!.closingBalance,
-                    _AppColors.primary,
-                  ),
-                ],
-              ),
-            ),
-          const Divider(height: 1, thickness: 1, color: _AppColors.border),
-
           list.isEmpty
               ? Padding(
                   padding: const EdgeInsets.symmetric(vertical: 40),
@@ -1044,7 +1113,28 @@ class _LedgerStatementPageState extends State<LedgerStatementPage> {
                         ),
                       ),
                     ),
-                    _buildTotalRow(),
+                    if (_report != null)
+                      Container(
+                        color: Colors.white,
+                        padding: EdgeInsets.fromLTRB(sw * 0.040, sh * 0.016, sw * 0.040, sh * 0.016),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            summaryItem(
+                              'OPENING',
+                              _report!.openingBalance,
+                              _AppColors.primaryLight,
+                            ),
+                            summaryItem('DEBIT', _report!.totalDebit, _AppColors.red),
+                            summaryItem('CREDIT', _report!.totalCredit, _AppColors.green),
+                            summaryItem(
+                              'CLOSING',
+                              _report!.closingBalance,
+                              _AppColors.primary,
+                            ),
+                          ],
+                        ),
+                      ),
                     _buildPaginationRow(list.length),
                   ],
                 ),

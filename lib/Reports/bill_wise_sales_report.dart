@@ -1,10 +1,7 @@
 import 'dart:async';
-import 'package:excel/excel.dart' hide Border;
-import 'package:pdf/widgets.dart' as pw;
-import 'package:pdf/pdf.dart';
-import 'package:share_plus/share_plus.dart';
-import 'package:path_provider/path_provider.dart';
-import 'dart:io';
+
+import '../Services/http_service.dart';
+import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
@@ -244,7 +241,7 @@ class _BillWiseSalesReportPageState extends State<BillWiseSalesReportPage> {
         'ln': (ln == 0.0) ? '145' : ln.toString(),
       };
 
-      final response = await http.post(
+      final response = await HttpService.post(
         Uri.parse('https://tradesoft.co.in/api/mobile/index.php'),
         body: body,
       );
@@ -286,7 +283,7 @@ class _BillWiseSalesReportPageState extends State<BillWiseSalesReportPage> {
         'select': 'id,name',
       };
 
-      final response = await http.post(
+      final response = await HttpService.post(
         Uri.parse('https://tradesoft.co.in/api/mobile/index.php'),
         body: body,
       );
@@ -1036,7 +1033,7 @@ class _InlineProductSearchState extends State<_InlineProductSearch> {
       final lt = await SessionManager.getLt();
       final ln = await SessionManager.getLn();
 
-      final response = await http.post(
+      final response = await HttpService.post(
         Uri.parse('https://tradesoft.co.in/api/mobile/index.php'),
         body: {
           'type': '57',

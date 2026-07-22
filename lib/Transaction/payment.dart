@@ -1,4 +1,6 @@
 import 'dart:convert';
+import '../Services/http_service.dart';
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:trade_soft/shared_preference.dart';
@@ -291,7 +293,7 @@ class _paymentPageState extends State<paymentPage> {
 
     // 1. Fetch Ledgers (for name lookups)
     try {
-      final ledgerRes = await http.post(
+      final ledgerRes = await HttpService.post(
         Uri.parse('https://tradesoft.co.in/api/mobile/index.php'),
         headers: {'Content-Type': 'application/x-www-form-urlencoded'},
         body: {
@@ -302,7 +304,7 @@ class _paymentPageState extends State<paymentPage> {
           'ln': ln,
           'lt': lt,
           'form': 'sm_main_form_51',
-          'select': 'id,name',
+          'select': '*',
         },
       );
 
@@ -310,10 +312,10 @@ class _paymentPageState extends State<paymentPage> {
         final Map<String, dynamic> resJson = jsonDecode(ledgerRes.body);
         if (resJson['error'] == false || resJson['error'] == 'false') {
           final List data = resJson['data'] ?? [];
-          final Map<String, String> ledgerMap = {};
+          final Map<String, String> ledgerMap = Map.from(_ledgerMap);
           for (var item in data) {
-            final idVal = item['id']?.toString() ?? '';
-            final nameVal = item['name']?.toString().trim() ?? '';
+            final idVal = item['id']?.toString().trim() ?? '';
+            final nameVal = (item['name'] ?? item['title'] ?? item['sname'])?.toString().trim() ?? '';
             if (idVal.isNotEmpty && nameVal.isNotEmpty) {
               ledgerMap[idVal] = nameVal;
             }
@@ -327,9 +329,45 @@ class _paymentPageState extends State<paymentPage> {
       debugPrint('Error fetching ledger lookup data: $e');
     }
 
+    // 1b. Fetch Suppliers (type 73) to populate _ledgerMap
+    try {
+      final supplierRes = await HttpService.post(
+        Uri.parse('https://tradesoft.co.in/api/mobile/index.php'),
+        headers: {'Content-Type': 'application/x-www-form-urlencoded'},
+        body: {
+          'type': '73',
+          'cid': cid,
+          'uid': uid,
+          'device_id': deviceId,
+          'ln': ln,
+          'lt': lt,
+          'search': '',
+        },
+      );
+      if (supplierRes.statusCode == 200) {
+        final json = jsonDecode(supplierRes.body);
+        if (json['error'] == false || json['error'] == 'false') {
+          final List list = json['data'] ?? [];
+          final Map<String, String> updatedMap = Map.from(_ledgerMap);
+          for (var item in list) {
+            final id = item['id']?.toString().trim() ?? '';
+            final name = item['name']?.toString().trim() ?? '';
+            if (id.isNotEmpty && name.isNotEmpty) {
+              updatedMap[id] = name;
+            }
+          }
+          setState(() {
+            _ledgerMap = updatedMap;
+          });
+        }
+      }
+    } catch (e) {
+      debugPrint('Error fetching suppliers lookup data: $e');
+    }
+
     // 2. Fetch Accounts (type 59)
     try {
-      final payMethodRes = await http.post(
+      final payMethodRes = await HttpService.post(
         Uri.parse('https://tradesoft.co.in/api/mobile/index.php'),
         headers: {'Content-Type': 'application/x-www-form-urlencoded'},
         body: {
@@ -368,7 +406,7 @@ class _paymentPageState extends State<paymentPage> {
 
     // 3. NEW: Fetch Pay Types (type:71, list_id:22)
     try {
-      final payTypeRes = await http.post(
+      final payTypeRes = await HttpService.post(
         Uri.parse('https://tradesoft.co.in/api/mobile/index.php'),
         headers: {'Content-Type': 'application/x-www-form-urlencoded'},
         body: {
@@ -442,7 +480,7 @@ class _paymentPageState extends State<paymentPage> {
         'search': q,
       };
 
-      final response = await http.post(
+      final response = await HttpService.post(
         Uri.parse('https://tradesoft.co.in/api/mobile/index.php'),
         headers: {'Content-Type': 'application/x-www-form-urlencoded'},
         body: body,
@@ -452,8 +490,14 @@ class _paymentPageState extends State<paymentPage> {
         final json = jsonDecode(response.body);
         if (json['error'] == false || json['error'] == 'false') {
           final List list = json['data'] ?? [];
+          final suppliers = list.map((e) => _SupplierModel.fromJson(e)).toList();
+          for (var s in suppliers) {
+            if (s.id.isNotEmpty && s.name.isNotEmpty) {
+              _ledgerMap[s.id] = s.name;
+            }
+          }
           setState(() {
-            _searchedSuppliers = list.map((e) => _SupplierModel.fromJson(e)).toList();
+            _searchedSuppliers = suppliers;
           });
         }
       }
@@ -487,7 +531,7 @@ class _paymentPageState extends State<paymentPage> {
         'select': '*',
       };
 
-      final response = await http.post(
+      final response = await HttpService.post(
         Uri.parse('https://tradesoft.co.in/api/mobile/index.php'),
         headers: {'Content-Type': 'application/x-www-form-urlencoded'},
         body: body,
@@ -502,7 +546,7 @@ class _paymentPageState extends State<paymentPage> {
             for (var item in data) {
               final idVal = int.tryParse(item['id']?.toString() ?? '') ?? 0;
               final snoVal = item['sno']?.toString() ?? '';
-              final nameVal = item['name']?.toString() ?? '';
+              final rawNameVal = (item['name']?.toString() ?? '').trim();
               final payTypeVal = item['pay_type']?.toString() ?? '';
               final payAccVal = item['pay_acc']?.toString() ?? '';
               final dateVal = item['date']?.toString() ?? '';
@@ -511,18 +555,38 @@ class _paymentPageState extends State<paymentPage> {
               final amountVal = double.tryParse(item['amount']?.toString() ?? '') ?? 0.0;
               final remarkVal = item['remark']?.toString() ?? '';
 
-               final nameFmt = _ledgerMap[nameVal] ?? nameVal;
-              // NEW: pay_type value â†’ label lookup using type:71 data
+              // Explicit supplier/party name field from API if available
+              final supplierNameInItem = (item['supplier_name'] ?? item['party_name'] ?? item['ledger_name'] ?? item['name_str'] ?? item['supplier'] ?? item['party'])?.toString().trim() ?? '';
+              
+              String resolvedSupplierName = '';
+              if (supplierNameInItem.isNotEmpty && int.tryParse(supplierNameInItem) == null) {
+                resolvedSupplierName = supplierNameInItem;
+              } else if (rawNameVal.isNotEmpty && rawNameVal != '0') {
+                if (int.tryParse(rawNameVal) == null) {
+                  // rawNameVal is already a text string name
+                  resolvedSupplierName = rawNameVal;
+                } else if (_ledgerMap.containsKey(rawNameVal) && _ledgerMap[rawNameVal]!.isNotEmpty) {
+                  // rawNameVal is a numeric ID, resolved via _ledgerMap
+                  resolvedSupplierName = _ledgerMap[rawNameVal]!;
+                } else {
+                  resolvedSupplierName = rawNameVal;
+                }
+              }
+              if (resolvedSupplierName.isEmpty || resolvedSupplierName == '0') {
+                resolvedSupplierName = '-';
+              }
+
+              // pay_type value → label lookup using type:71 data
               final payTypeFmt = _payTypeValueToLabel[payTypeVal] ?? payTypeVal;
               final payAccFmt = _accountMap[payAccVal] ?? payAccVal;
               
-              debugPrint('PAY_TYPE raw: $payTypeVal -> resolved: $payTypeFmt | PAY_ACC raw: $payAccVal -> resolved: $payAccFmt');
+              debugPrint('PAY_TYPE raw: $payTypeVal -> resolved: $payTypeFmt | PAY_ACC raw: $payAccVal -> resolved: $payAccFmt | Supplier: $rawNameVal -> $resolvedSupplierName');
 
               loaded.add(ReceiptRecord(
                 id: idVal,
                 receiptNo: 'PAYMENT-${snoVal.isNotEmpty ? snoVal : idVal}',
-                supplierId: nameVal,
-                supplierName: nameFmt,
+                supplierId: rawNameVal,
+                supplierName: resolvedSupplierName,
                 payType: payTypeFmt,
                 payAccount: payAccFmt,
                 date: dateVal,
@@ -556,8 +620,22 @@ class _paymentPageState extends State<paymentPage> {
   }
 
   Future<void> _fetchBalance() async {
-    final nameStr = _selectedSupplier != null ? _selectedSupplier!.id : _nameCtrl.text.trim();
-    if (nameStr.isEmpty) return;
+    String supplierId = '';
+    if (_selectedSupplier != null) {
+      supplierId = _selectedSupplier!.id;
+    } else {
+      final inputName = _nameCtrl.text.trim().toLowerCase();
+      for (var entry in _ledgerMap.entries) {
+        if (entry.value.toLowerCase() == inputName) {
+          supplierId = entry.key;
+          break;
+        }
+      }
+      if (supplierId.isEmpty) {
+        supplierId = _nameCtrl.text.trim();
+      }
+    }
+    if (supplierId.isEmpty) return;
 
     try {
       final session = await SessionManager.getAll();
@@ -574,10 +652,10 @@ class _paymentPageState extends State<paymentPage> {
         'device_id': deviceId,
         'ln': ln,
         'lt': lt,
-        'name': nameStr,
+        'name': supplierId,
       };
 
-      final response = await http.post(
+      final response = await HttpService.post(
         Uri.parse('https://tradesoft.co.in/api/mobile/index.php'),
         headers: {'Content-Type': 'application/x-www-form-urlencoded'},
         body: body,
@@ -634,6 +712,12 @@ class _paymentPageState extends State<paymentPage> {
     super.dispose();
   }
 
+  double get _computedRemainingBalance {
+    final initialBal = double.tryParse(_balanceCtrl.text) ?? 0.0;
+    final amt = double.tryParse(_amountCtrl.text) ?? 0.0;
+    return initialBal - amt;
+  }
+
   // ── Helpers ───────────────────────────────────────────────────────────────
   String _fmt(DateTime d) =>
       '${d.day.toString().padLeft(2, '0')}-'
@@ -658,6 +742,70 @@ class _paymentPageState extends State<paymentPage> {
     }
   }
 
+  Future<String> _getOrFetchSupplierId(String input) async {
+    if (_selectedSupplier != null && _selectedSupplier!.id.isNotEmpty) {
+      return _selectedSupplier!.id;
+    }
+    final trimmed = input.trim();
+    if (trimmed.isEmpty) return '';
+    if (int.tryParse(trimmed) != null) return trimmed;
+
+    // 1. Search _ledgerMap (case-insensitive)
+    for (var entry in _ledgerMap.entries) {
+      if (entry.value.toLowerCase() == trimmed.toLowerCase()) {
+        return entry.key;
+      }
+    }
+
+    // 2. Search type 73 API dynamically for matching supplier
+    try {
+      final session = await SessionManager.getAll();
+      final cid = session['cid']?.toString() ?? '';
+      final uid = session['uid']?.toString() ?? '12';
+      final deviceId = session['device_id']?.toString() ?? '123';
+      final lt = session['lt']?.toString() ?? '123';
+      final ln = session['ln']?.toString() ?? '123';
+
+      final response = await HttpService.post(
+        Uri.parse('https://tradesoft.co.in/api/mobile/index.php'),
+        headers: {'Content-Type': 'application/x-www-form-urlencoded'},
+        body: {
+          'type': '73',
+          'cid': cid,
+          'uid': uid,
+          'device_id': deviceId,
+          'ln': ln,
+          'lt': lt,
+          'search': trimmed,
+        },
+      );
+
+      if (response.statusCode == 200) {
+        final json = jsonDecode(response.body);
+        if (json['error'] == false || json['error'] == 'false') {
+          final List list = json['data'] ?? [];
+          for (var item in list) {
+            final s = _SupplierModel.fromJson(item);
+            if (s.id.isNotEmpty && s.name.isNotEmpty) {
+              _ledgerMap[s.id] = s.name;
+              if (s.name.toLowerCase() == trimmed.toLowerCase()) {
+                return s.id;
+              }
+            }
+          }
+          if (list.isNotEmpty) {
+            final s = _SupplierModel.fromJson(list.first);
+            if (s.id.isNotEmpty) return s.id;
+          }
+        }
+      }
+    } catch (e) {
+      debugPrint('Error looking up supplier ID via API: $e');
+    }
+
+    return '';
+  }
+
   Future<void> _save() async {
     final nameEmpty = _nameCtrl.text.trim().isEmpty;
     final amountEmpty = _amountCtrl.text.trim().isEmpty;
@@ -670,12 +818,25 @@ class _paymentPageState extends State<paymentPage> {
     setState(() => _isLoading = true);
 
     try {
+      final supplierIdToSave = await _getOrFetchSupplierId(_nameCtrl.text.trim());
+      if (supplierIdToSave.isEmpty) {
+        _showErrorSnackBar('Supplier not found. Please select a valid supplier.');
+        setState(() => _isLoading = false);
+        return;
+      }
+
+      final supplierNameForRecord = _selectedSupplier?.name ?? _ledgerMap[supplierIdToSave] ?? _nameCtrl.text.trim();
+
       final session = await SessionManager.getAll();
       final cid = session['cid']?.toString() ?? '';
       final uid = session['uid']?.toString() ?? '5';
       final deviceId = session['device_id']?.toString() ?? '123';
       final lt = session['lt']?.toString() ?? '67';
       final ln = session['ln']?.toString() ?? '45';
+
+      final rawAmtStr = _amountCtrl.text.trim();
+      final amtNum = double.tryParse(rawAmtStr) ?? 0.0;
+      final negAmtStr = amtNum > 0 ? '-${amtNum.toStringAsFixed(2)}' : rawAmtStr;
 
       final body = {
         'type': '91',
@@ -684,17 +845,17 @@ class _paymentPageState extends State<paymentPage> {
         'device_id': deviceId,
         'ln': ln,
         'lt': lt,
-        'name': _selectedSupplier != null ? _selectedSupplier!.id : _nameCtrl.text.trim(),
+        'name': supplierIdToSave,
         'date': _fmt(_date),
-        'total': _amountCtrl.text.trim(),
-        // Send "value" (1/2/3/4) to API — backend expects this
+        'total': negAmtStr,
+        'amount': negAmtStr,
         'pay_type': _payType,
         'pay_acc': _payAccount,
         'remark': _remarksCtrl.text.trim(),
         'd_date': _fmt(_chequeDate),
       };
 
-      final response = await http.post(
+      final response = await HttpService.post(
         Uri.parse('https://tradesoft.co.in/api/mobile/index.php'),
         headers: {'Content-Type': 'application/x-www-form-urlencoded'},
         body: body,
@@ -713,14 +874,14 @@ class _paymentPageState extends State<paymentPage> {
           final newRecord = ReceiptRecord(
             id: int.tryParse(insertedId) ?? (_receipts.length + 1),
             receiptNo: 'PAYMENT-${sno.isNotEmpty ? sno : insertedId}',
-            supplierId: _selectedSupplier?.id ?? _nameCtrl.text.trim(),
-            supplierName: _nameCtrl.text.trim(),
+            supplierId: supplierIdToSave,
+            supplierName: supplierNameForRecord,
             payType: payTypeLabel,
             payAccount: payAccLabel,
             date: _fmt(_date),
             chequeDate: _fmt(_chequeDate),
             amount: double.tryParse(_amountCtrl.text) ?? 0,
-            balance: double.tryParse(_balanceCtrl.text) ?? 0,
+            balance: _computedRemainingBalance,
             remarks: _remarksCtrl.text.trim(),
           );
 
@@ -1103,10 +1264,10 @@ class _paymentPageState extends State<paymentPage> {
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _lbl('Name *'),
+                  _lbl('Supplier Name *'),
                   _tf(
                     _nameCtrl,
-                    'Customer Name',
+                    'Supplier Name',
                     focusNode: _nameFocusNode,
                     hasError: _nameError,
                     onChange: () {
@@ -1201,6 +1362,32 @@ class _paymentPageState extends State<paymentPage> {
                     hasError: _amountError,
                     onChange: () => setState(() => _amountError = false),
                   ),
+                  if (_balanceCtrl.text.isNotEmpty || _amountCtrl.text.isNotEmpty) ...[
+                    const SizedBox(height: 6),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const Text(
+                          'Remaining Balance:',
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w500,
+                            color: AppColors.textMid,
+                          ),
+                        ),
+                        Text(
+                          '\u20B9 ${_computedRemainingBalance.toStringAsFixed(2)}',
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w700,
+                            color: _computedRemainingBalance < 0
+                                ? AppColors.red
+                                : AppColors.green,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
                 ],
               ),
               const SizedBox(height: 12),
@@ -1552,7 +1739,7 @@ class _ReceiptCard extends StatelessWidget {
   }
 
   String _fmtAmt(double amt) {
-    final parts = amt.toStringAsFixed(0).split('.');
+    final parts = amt.abs().toStringAsFixed(0).split('.');
     final intPart = parts[0];
     String result = '';
     int count = 0;
@@ -1844,7 +2031,7 @@ class _ReceiptDetailSheetState extends State<_ReceiptDetailSheet> {
         'name': nameStr,
       };
 
-      final response = await http.post(
+      final response = await HttpService.post(
         Uri.parse('https://tradesoft.co.in/api/mobile/index.php'),
         headers: {'Content-Type': 'application/x-www-form-urlencoded'},
         body: body,
@@ -1933,7 +2120,7 @@ class _ReceiptDetailSheetState extends State<_ReceiptDetailSheet> {
   );
 
   String _fmtAmt(double amt) {
-    final parts = amt.toStringAsFixed(2).split('.');
+    final parts = amt.abs().toStringAsFixed(2).split('.');
     final intPart = parts[0];
     String result = '';
     int count = 0;
@@ -2120,10 +2307,10 @@ class _ReceiptDetailSheetState extends State<_ReceiptDetailSheet> {
                 controller: ctrl,
                 padding: const EdgeInsets.fromLTRB(14, 0, 14, 30),
                 children: [
-                _sectionLabel('CUSTOMER DETAILS'),
+                _sectionLabel('SUPPLIER DETAILS'),
             _infoBox([
               _infoRow('Receipt No', widget.record.receiptNo, accent: true),
-              _infoRow('Customer Name', widget.record.supplierName),
+              _infoRow('Supplier Name', widget.record.supplierName),
               _infoRow('Date', widget.record.date, accent: true),
               if (widget.record.remarks.isNotEmpty)
                 _infoRow('Remarks', widget.record.remarks),

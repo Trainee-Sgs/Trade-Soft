@@ -1,3 +1,6 @@
+﻿import 'dart:convert';
+
+import '../Services/http_service.dart';
 import 'dart:convert';
 import 'package:excel/excel.dart' hide Border;
 import 'package:pdf/widgets.dart' as pw;
@@ -148,7 +151,7 @@ class _SupplierwisePaymentReportPageState extends State<SupplierwisePaymentRepor
       final ln = session['ln']?.toString() ?? '145';
       final deviceId = session['device_id']?.toString() ?? '145';
 
-      final response = await http.post(
+      final response = await HttpService.post(
         Uri.parse('https://tradesoft.co.in/api/mobile/index.php'),
         headers: {'Content-Type': 'application/x-www-form-urlencoded'},
         body: {
@@ -204,7 +207,7 @@ class _SupplierwisePaymentReportPageState extends State<SupplierwisePaymentRepor
       };
 
       debugPrint('[Supplierwise Payment Report] Request payload: $body');
-      final response = await http.post(
+      final response = await HttpService.post(
         Uri.parse('https://tradesoft.co.in/api/mobile/index.php'),
         body: body,
       ).timeout(const Duration(seconds: 20));

@@ -9,6 +9,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:trade_soft/shared_preference.dart';
+import '../Services/report_export_service.dart';
 
 // ══════════════════════════════════════════════════════════════════════════════
 //  CUSTOMER BALANCE DATEWISE REPORT PAGE
@@ -752,7 +753,7 @@ class _CustomerBalanceDatewisePageState extends State<CustomerBalanceDatewisePag
             alignment: Alignment.topLeft,
             children: [
               ...previousChildren,
-              ?currentChild,
+              if (currentChild != null) currentChild,
             ],
           ),
           child: _showList ? _viewListBody() : _addNewBody(),
@@ -762,109 +763,62 @@ class _CustomerBalanceDatewisePageState extends State<CustomerBalanceDatewisePag
   }
 
   Future<void> _shareExcel() async {
-    try {
-      final dir = await getTemporaryDirectory();
-      final list = _report?.data ?? [];
-
-      var excel = Excel.createExcel();
-      Sheet sheetObject = excel['Sheet1'];
-
-      sheetObject.appendRow([
-        TextCellValue('S.No'),
-        TextCellValue('Customer Name'),
-        TextCellValue('Mobile'),
-        TextCellValue('Sales'),
-        TextCellValue('Collection'),
-        TextCellValue('Balance'),
+    final list = _report?.data ?? [];
+    
+    final rows = <List<dynamic>>[];
+    for (var i = 0; i < list.length; i++) {
+      rows.add([
+        i + 1,
+        list[i].name,
+        list[i].mobile,
+        list[i].sales,
+        list[i].coll,
+        list[i].bal,
       ]);
-
-      for (int i = 0; i < list.length; i++) {
-        final item = list[i];
-        sheetObject.appendRow([
-          IntCellValue(i + 1),
-          TextCellValue(item.name),
-          TextCellValue(item.mobile),
-          DoubleCellValue(item.sales),
-          DoubleCellValue(item.coll),
-          DoubleCellValue(item.bal),
-        ]);
-      }
-
-      sheetObject.appendRow([
-        TextCellValue(''),
-        TextCellValue(''),
-        TextCellValue('TOTAL'),
-        DoubleCellValue(_report?.totalSales ?? 0.0),
-        DoubleCellValue(_report?.totalColl ?? 0.0),
-        DoubleCellValue(_report?.totalBal ?? 0.0),
-      ]);
-
-      var fileBytes = excel.save();
-      final file = File('${dir.path}/customer_balance_datewise_report.xlsx');
-      await file.writeAsBytes(fileBytes!);
-
-      await Share.shareXFiles([XFile(file.path, mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')], subject: 'Customer Balance Datewise Report');
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Error sharing Excel: $e')));
-      }
     }
+
+    await ReportExportService.shareExcel(
+      context: context,
+      title: 'Customer Balance Datewise Report',
+      fileName: 'customer_balance_datewise_report',
+      headers: ['S.No', 'Customer Name', 'Mobile', 'Sales (₹)', 'Collection (₹)', 'Balance (₹)'],
+      rows: rows,
+      totalRow: [
+        '', '', 'TOTAL',
+        _report?.totalSales ?? 0.0,
+        _report?.totalColl ?? 0.0,
+        _report?.totalBal ?? 0.0,
+      ],
+    );
   }
 
   Future<void> _sharePdf() async {
-    try {
-      final dir = await getTemporaryDirectory();
-      final list = _report?.data ?? [];
-
-      final pdf = pw.Document();
-
-      pdf.addPage(
-        pw.MultiPage(
-          pageFormat: PdfPageFormat.a4,
-          build: (context) => [
-            pw.Header(
-              level: 0,
-              child: pw.Text('Customer Balance Datewise Report', style: pw.TextStyle(fontSize: 18, fontWeight: pw.FontWeight.bold)),
-            ),
-            pw.TableHelper.fromTextArray(
-              context: context,
-              headers: ['S.No', 'Customer Name', 'Mobile', 'Sales', 'Collection', 'Balance'],
-              data: List<List<dynamic>>.generate(
-                list.length,
-                (index) => [
-                  index + 1,
-                  list[index].name,
-                  list[index].mobile,
-                  'Rs. ${list[index].sales.toStringAsFixed(2)}',
-                  'Rs. ${list[index].coll.toStringAsFixed(2)}',
-                  'Rs. ${list[index].bal.toStringAsFixed(2)}',
-                ],
-              ),
-            ),
-            pw.SizedBox(height: 20),
-            pw.Align(
-              alignment: pw.Alignment.centerRight,
-              child: pw.Column(
-                crossAxisAlignment: pw.CrossAxisAlignment.end,
-                children: [
-                  pw.Text('Total Sales: Rs. ${(_report?.totalSales ?? 0.0).toStringAsFixed(2)}', style: pw.TextStyle(fontWeight: pw.FontWeight.bold)),
-                  pw.Text('Total Collection: Rs. ${(_report?.totalColl ?? 0.0).toStringAsFixed(2)}', style: pw.TextStyle(fontWeight: pw.FontWeight.bold)),
-                  pw.Text('Total Balance: Rs. ${(_report?.totalBal ?? 0.0).toStringAsFixed(2)}', style: pw.TextStyle(fontWeight: pw.FontWeight.bold)),
-                ],
-              ),
-            ),
-          ],
-        ),
-      );
-
-      final file = File('${dir.path}/customer_balance_datewise_report.pdf');
-      await file.writeAsBytes(await pdf.save());
-
-      await Share.shareXFiles([XFile(file.path, mimeType: 'application/pdf')], subject: 'Customer Balance Datewise Report');
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Error sharing PDF: $e')));
-      }
+    final list = _report?.data ?? [];
+    
+    final rows = <List<String>>[];
+    for (var i = 0; i < list.length; i++) {
+      rows.add([
+        (i + 1).toString(),
+        list[i].name,
+        list[i].mobile,
+        'Rs. ${list[i].sales.toStringAsFixed(2)}',
+        'Rs. ${list[i].coll.toStringAsFixed(2)}',
+        'Rs. ${list[i].bal.toStringAsFixed(2)}',
+      ]);
     }
+
+    await ReportExportService.sharePdf(
+      context: context,
+      title: 'Customer Balance Datewise Report',
+      fileName: 'customer_balance_datewise_report',
+      headers: ['S.No', 'Customer Name', 'Mobile', 'Sales', 'Collection', 'Balance'],
+      rows: rows,
+      totalRow: [
+        '', '', 'TOTAL',
+        'Rs. ${(_report?.totalSales ?? 0.0).toStringAsFixed(2)}',
+        'Rs. ${(_report?.totalColl ?? 0.0).toStringAsFixed(2)}',
+        'Rs. ${(_report?.totalBal ?? 0.0).toStringAsFixed(2)}',
+      ],
+    );
   }
 }

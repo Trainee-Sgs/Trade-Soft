@@ -1,3 +1,5 @@
+﻿import 'dart:convert';
+import '../Services/http_service.dart';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
@@ -76,7 +78,7 @@ class _CashBankBalancePageState extends State<CashBankBalancePage> {
         'uid':       uid.isNotEmpty ? uid : '2',
       };
 
-      final response = await http.post(
+      final response = await HttpService.post(
         Uri.parse('https://tradesoft.co.in/api/mobile/index.php'),
         headers: {'Content-Type': 'application/x-www-form-urlencoded'},
         body: body,

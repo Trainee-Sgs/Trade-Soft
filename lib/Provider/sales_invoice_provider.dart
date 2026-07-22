@@ -1,3 +1,6 @@
+﻿import 'dart:convert';
+
+import '../Services/http_service.dart';
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
@@ -192,7 +195,7 @@ class SalesInvoiceProvider extends ChangeNotifier {
       debugPrint('│ Body : $body');
       debugPrint('└─────────────────────────────────┘');
 
-      final response = await http.post(
+      final response = await HttpService.post(
         Uri.parse(_apiUrl),
         headers: {'Content-Type': 'application/x-www-form-urlencoded'},
         body: body,
@@ -260,7 +263,7 @@ class SalesInvoiceProvider extends ChangeNotifier {
       debugPrint('│ Body : $body');
       debugPrint('└─────────────────────────────────┘');
 
-      final response = await http.post(
+      final response = await HttpService.post(
         Uri.parse(_apiUrl),
         headers: {'Content-Type': 'application/x-www-form-urlencoded'},
         body: body,
@@ -328,7 +331,7 @@ class SalesInvoiceProvider extends ChangeNotifier {
       debugPrint('│ Body : $body');
       debugPrint('└─────────────────────────────────┘');
 
-      final response = await http.post(
+      final response = await HttpService.post(
         Uri.parse(_apiUrl),
         headers: {'Content-Type': 'application/x-www-form-urlencoded'},
         body: body,
@@ -396,7 +399,7 @@ class SalesInvoiceProvider extends ChangeNotifier {
       debugPrint('│ Body : $body');
       debugPrint('└─────────────────────────────────┘');
 
-      final response = await http.post(
+      final response = await HttpService.post(
         Uri.parse(_apiUrl),
         headers: {'Content-Type': 'application/x-www-form-urlencoded'},
         body: body,

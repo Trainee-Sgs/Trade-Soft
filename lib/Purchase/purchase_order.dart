@@ -41,7 +41,17 @@ class PurchaseOrderItem {
   double get qty => double.tryParse(qtyCtrl.text) ?? 1;
   double get disc => double.tryParse(discCtrl.text) ?? 0;
   double get taxPct => double.tryParse(tax) ?? 0;
-  double get discAmt => disc;
+  bool get isDiscPercent {
+    final t = discType.trim().toLowerCase();
+    return t == '%' || t.contains('%') || t.contains('percent');
+  }
+
+  double get discAmt {
+    if (isDiscPercent) {
+      return (price * qty) * (disc / 100);
+    }
+    return disc;
+  }
   
   double get taxableSubTotal {
     if (isIncludeTax) {

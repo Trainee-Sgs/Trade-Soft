@@ -146,7 +146,7 @@ class SaleItem {
   final priceCtrl = TextEditingController();
   final discCtrl = TextEditingController(text: '0');
   final qtyCtrl = TextEditingController(text: '1');
-  String discType = '₹';
+  String discType = '%';
   String tax = '0';
   bool isIncludeTax = false;
   String taxType = 'CGST/SGST';
@@ -158,10 +158,18 @@ class SaleItem {
 
   bool get isDiscPercent {
     final t = discType.trim().toLowerCase();
-    return t == '%' || t.contains('%') || t.contains('percent');
+    if (t == '2' || t == '₹' || t == 'rs' || t == 'inr' || t.contains('rupee') || t.contains('amt') || t.contains('amount') || t.contains('flat') || t.contains('fixed')) {
+      return false;
+    }
+    return t == '%' || t == '1' || t.contains('%') || t.contains('percent') || t.contains('per') || t.contains('p');
   }
 
-  double get discAmt => disc;
+  double get discAmt {
+    if (isDiscPercent) {
+      return (price * qty) * (disc / 100);
+    }
+    return disc;
+  }
 
   double get discPct {
     if (isDiscPercent) return disc;
@@ -804,11 +812,11 @@ class _SalesInvoicePageState extends State<SalesInvoicePage> {
     _removeCustomerOverlay();
     Provider.of<TaxTypeProvider>(context, listen: false).clearProductSearch();
     setState(() {
-      if (_editingItemIndex == -1 && _pendingItem != null) {
+      if (_pendingItem != null) {
         _pendingItem!.dispose();
-        _pendingItem = null;
       }
       _editingItemIndex = -2;
+      _pendingItem = null;
       _inlineProductSearchCtrl.clear();
       _inlineShowProductDropdown = false;
     });
@@ -816,26 +824,29 @@ class _SalesInvoicePageState extends State<SalesInvoicePage> {
 
   void _saveInlineItem() {
     final workItem = _editingItemIndex == -1
-        ? _pendingItem!
+        ? (_pendingItem ??= (SaleItem()..isIncludeTax = _isIncludeTax..taxType = _taxType))
         : _items[_editingItemIndex];
     if (workItem.product == null) return;
     Provider.of<TaxTypeProvider>(context, listen: false).clearProductSearch();
     setState(() {
       if (_editingItemIndex == -1) {
         _items.add(workItem);
-        _pendingItem = null;
       }
       _editingItemIndex = -2;
+      _pendingItem = null;
       _inlineProductSearchCtrl.clear();
       _inlineShowProductDropdown = false;
     });
   }
 
   SaleItem get _activeInlineItem =>
-      _editingItemIndex == -1 ? _pendingItem! : _items[_editingItemIndex];
+      _editingItemIndex == -1
+          ? (_pendingItem ??= (SaleItem()..isIncludeTax = _isIncludeTax..taxType = _taxType))
+          : _items[_editingItemIndex];
 
   bool get _isInlineFormOpen =>
       _editingItemIndex == -1 ||
+      _pendingItem != null ||
       (_editingItemIndex >= 0 && _editingItemIndex < _items.length);
 
   // ── Tax Type & Tax Mode ────────────────────────────────────────────────────
@@ -1013,7 +1024,10 @@ class _SalesInvoicePageState extends State<SalesInvoicePage> {
   @override
   void initState() {
     super.initState();
-    _editingItemIndex = -2;
+    _editingItemIndex = -1;
+    _pendingItem = SaleItem()
+      ..isIncludeTax = _isIncludeTax
+      ..taxType = _taxType;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _fetchSaleTypes();
       _fetchPaymentModes();

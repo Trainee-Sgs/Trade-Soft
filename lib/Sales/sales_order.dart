@@ -115,10 +115,18 @@ class OrderItem {
   double get subtotal => price * qty;
   bool get isDiscPercent {
     final t = discType.trim().toLowerCase();
-    return t == '%' || t.contains('%') || t.contains('percent');
+    if (t == '2' || t == '₹' || t == 'rs' || t == 'inr' || t.contains('rupee') || t.contains('amt') || t.contains('amount') || t.contains('flat') || t.contains('fixed')) {
+      return false;
+    }
+    return t == '%' || t == '1' || t.contains('%') || t.contains('percent') || t.contains('per') || t.contains('p');
   }
 
-  double get discAmt => disc;
+  double get discAmt {
+    if (isDiscPercent) {
+      return (price * qty) * (disc / 100);
+    }
+    return disc;
+  }
 
   double get discPct {
     if (isDiscPercent) return disc;

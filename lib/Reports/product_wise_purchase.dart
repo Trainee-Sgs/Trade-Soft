@@ -1,3 +1,6 @@
+﻿import 'dart:convert';
+
+import '../Services/http_service.dart';
 import 'dart:convert';
 import 'package:excel/excel.dart' hide Border;
 import 'package:pdf/widgets.dart' as pw;
@@ -112,7 +115,7 @@ class _ProductWisePurchasePageState extends State<ProductWisePurchasePage> {
         'ln': (ln == 0.0) ? '145' : ln.toString(),
       };
 
-      final response = await http.post(
+      final response = await HttpService.post(
         Uri.parse('https://tradesoft.co.in/api/mobile/index.php'),
         body: body,
       );
@@ -154,7 +157,7 @@ class _ProductWisePurchasePageState extends State<ProductWisePurchasePage> {
         'select': 'id,name',
       };
 
-      final response = await http.post(
+      final response = await HttpService.post(
         Uri.parse('https://tradesoft.co.in/api/mobile/index.php'),
         body: body,
       );

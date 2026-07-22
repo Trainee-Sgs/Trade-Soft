@@ -1,3 +1,6 @@
+﻿import 'dart:convert';
+
+import '../Services/http_service.dart';
 import 'dart:convert';
 import 'package:excel/excel.dart' hide Border;
 import 'package:pdf/widgets.dart' as pw;
@@ -156,7 +159,7 @@ class _MarginReportPageState extends State<MarginReportPage> {
         'select'    : 'id,name',
       };
 
-      final res = await http.post(
+      final res = await HttpService.post(
         Uri.parse('https://tradesoft.co.in/api/mobile/index.php'),
         body: body,
       );

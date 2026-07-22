@@ -1,4 +1,7 @@
 import 'dart:convert';
+
+import '../Services/http_service.dart';
+import 'dart:convert';
 import 'package:excel/excel.dart' hide Border;
 import 'package:pdf/widgets.dart' as pw;
 import 'package:pdf/pdf.dart';
@@ -8,6 +11,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:trade_soft/shared_preference.dart';
+import '../Services/report_export_service.dart';
 
 // ══════════════════════════════════════════════════════════════════════════════
 //  CUSTOMER SUMMARY REPORT PAGE
@@ -132,7 +136,7 @@ class _CustomerSummaryPageState extends State<CustomerSummaryPage> {
       final deviceId = await SessionManager.getDeviceId();
       final lt       = await SessionManager.getLt();
       final ln       = await SessionManager.getLn();
-      final response = await http.post(
+      final response = await HttpService.post(
         Uri.parse('https://tradesoft.co.in/api/mobile/index.php'),
         body: {
           'type':      '48',
@@ -173,7 +177,7 @@ class _CustomerSummaryPageState extends State<CustomerSummaryPage> {
       final deviceId = await SessionManager.getDeviceId();
       final lt       = await SessionManager.getLt();
       final ln       = await SessionManager.getLn();
-      final response = await http.post(
+      final response = await HttpService.post(
         Uri.parse('https://tradesoft.co.in/api/mobile/index.php'),
         body: {
           'type':      '77',
@@ -603,6 +607,58 @@ class _CustomerSummaryPageState extends State<CustomerSummaryPage> {
       );
 
   // ── Back Bar ──────────────────────────────────────────────────────────────
+  Future<void> _shareExcel() async {
+    final list = _report?.data ?? [];
+    
+    final rows = <List<dynamic>>[];
+    for (var item in list) {
+      rows.add([
+        item.sno,
+        item.name,
+        item.mobile,
+        item.amount,
+      ]);
+    }
+
+    await ReportExportService.shareExcel(
+      context: context,
+      title: 'Customer Summary',
+      fileName: 'customer_summary_report',
+      headers: ['S.No', 'Customer Name', 'Mobile', 'Amount (₹)'],
+      rows: rows,
+      totalRow: [
+        '', '', 'TOTAL',
+        _report?.total ?? 0.0,
+      ],
+    );
+  }
+
+  Future<void> _sharePdf() async {
+    final list = _report?.data ?? [];
+    
+    final rows = <List<String>>[];
+    for (var item in list) {
+      rows.add([
+        item.sno.toString(),
+        item.name,
+        item.mobile,
+        'Rs. ${item.amount.toStringAsFixed(2)}',
+      ]);
+    }
+
+    await ReportExportService.sharePdf(
+      context: context,
+      title: 'Customer Summary',
+      fileName: 'customer_summary_report',
+      headers: ['S.No', 'Customer Name', 'Mobile', 'Amount (₹)'],
+      rows: rows,
+      totalRow: [
+        '', '', 'TOTAL',
+        'Rs. ${(_report?.total ?? 0.0).toStringAsFixed(2)}',
+      ],
+    );
+  }
+
   Widget _backBar() => Container(
         color: Colors.white,
         padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
@@ -615,15 +671,22 @@ class _CustomerSummaryPageState extends State<CustomerSummaryPage> {
             ),
             const Expanded(
               child: Center(
-                child: Padding(
-                  padding: EdgeInsets.only(right: 48.0),
-                  child: Text('Customer Summary',
-                      style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w700,
-                          color: _AppColors.textDark)),
-                ),
+                child: Text('Customer Summary',
+                    style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                        color: _AppColors.textDark)),
               ),
+            ),
+            IconButton(
+              icon: const Icon(Icons.share, color: _AppColors.primary, size: 20),
+              onPressed: _shareExcel,
+              tooltip: 'Share Excel',
+            ),
+            IconButton(
+              icon: const Icon(Icons.picture_as_pdf, color: _AppColors.primary, size: 20),
+              onPressed: _sharePdf,
+              tooltip: 'Share PDF',
             ),
           ],
         ),
@@ -895,21 +958,26 @@ class _CustomerSummaryPageState extends State<CustomerSummaryPage> {
   // ── Build ─────────────────────────────────────────────────────────────────
   @override
   Widget build(BuildContext context) {
-    return AnimatedSwitcher(
-      duration: const Duration(milliseconds: 220),
-      child: _showList
-          ? Column(
-              key: const ValueKey('list'),
-              children: [
-                _backBar(),
-                const Divider(height: 1, color: _AppColors.border),
-                Expanded(child: _listBody()),
-              ],
-            )
-          : SingleChildScrollView(
-              key: const ValueKey('form'),
-              child: _filterBody(),
-            ),
+    return Scaffold(
+      backgroundColor: _AppColors.bg,
+      body: SafeArea(
+        child: AnimatedSwitcher(
+          duration: const Duration(milliseconds: 220),
+          child: _showList
+              ? Column(
+                  key: const ValueKey('list'),
+                  children: [
+                    _backBar(),
+                    const Divider(height: 1, color: _AppColors.border),
+                    Expanded(child: _listBody()),
+                  ],
+                )
+              : SingleChildScrollView(
+                  key: const ValueKey('form'),
+                  child: _filterBody(),
+                ),
+        ),
+      ),
     );
   }
 }

@@ -1,11 +1,6 @@
 import 'dart:convert';
-import 'package:excel/excel.dart' hide Border;
-import 'package:pdf/widgets.dart' as pw;
-import 'package:pdf/pdf.dart';
-import 'package:share_plus/share_plus.dart';
-import 'package:path_provider/path_provider.dart';
-import 'dart:io';
 import 'package:flutter/material.dart';
+import '../Services/http_service.dart';
 import 'package:http/http.dart' as http;
 import 'package:trade_soft/shared_preference.dart';
 import '../Services/report_export_service.dart';
@@ -188,7 +183,7 @@ class _CustomerProductWiseSalesPageState extends State<CustomerProductWiseSalesP
         'search': q,
       };
 
-      final response = await http.post(
+      final response = await HttpService.post(
         Uri.parse('https://tradesoft.co.in/api/mobile/index.php'),
         body: body,
       );
@@ -234,7 +229,7 @@ class _CustomerProductWiseSalesPageState extends State<CustomerProductWiseSalesP
         'search': q,
       };
 
-      final response = await http.post(
+      final response = await HttpService.post(
         Uri.parse('https://tradesoft.co.in/api/mobile/index.php'),
         body: body,
       );
@@ -813,19 +808,25 @@ class _CustomerProductWiseSalesPageState extends State<CustomerProductWiseSalesP
               onPressed: () => setState(() => _showList = false),
             ),
             const Expanded(
-              child: Center(
-                child: Padding(
-                  padding: EdgeInsets.only(right: 48.0),
-                  child: Text(
-                    'Customer Product Wise Sales',
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w700,
-                      color: _AppColors.textDark,
-                    ),
-                  ),
+              child: Text(
+                'Customer Product Wise Sales',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                  color: _AppColors.textDark,
                 ),
               ),
+            ),
+            IconButton(
+              icon: const Icon(Icons.share, size: 20, color: _AppColors.primaryLight),
+              onPressed: _report != null ? _shareExcel : null,
+              tooltip: 'Share Excel',
+            ),
+            IconButton(
+              icon: const Icon(Icons.picture_as_pdf, size: 20, color: _AppColors.primaryLight),
+              onPressed: _report != null ? _sharePdf : null,
+              tooltip: 'Share PDF',
             ),
           ],
         ),
@@ -1073,16 +1074,15 @@ class _CustomerProductWiseSalesPageState extends State<CustomerProductWiseSalesP
         child: AnimatedSwitcher(
           duration: const Duration(milliseconds: 250),
           layoutBuilder: (currentChild, previousChildren) => Stack(
-                alignment: Alignment.topLeft,
-                children: [
-                  ...previousChildren,
-                  ?currentChild,
-                ],
-              ),
+            alignment: Alignment.topLeft,
+            children: [
+              ...previousChildren,
+              if (currentChild != null) currentChild,
+            ],
+          ),
           child: _showList ? _viewListBody() : _addNewBody(),
         ),
       ),
     );
   }
 }
-

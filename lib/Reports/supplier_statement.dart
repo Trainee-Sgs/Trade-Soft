@@ -9,6 +9,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:trade_soft/shared_preference.dart';
+import '../Services/report_export_service.dart';
 
 // ══════════════════════════════════════════════════════════════════════════════
 //  SUPPLIER STATEMENT REPORT PAGE
@@ -653,6 +654,72 @@ class _SupplierStatementPageState extends State<SupplierStatementPage> {
     );
   }
 
+  Future<void> _shareExcel() async {
+    final list = _report?.data ?? [];
+    
+    final rows = <List<dynamic>>[
+      ['', '', 'Opening Balance', '', '', _report?.openingBalance ?? 0.0],
+    ];
+    
+    for (var item in list) {
+      rows.add([
+        item.date,
+        item.transType,
+        item.particulars,
+        item.debit,
+        item.credit,
+        item.balance,
+      ]);
+    }
+
+    await ReportExportService.shareExcel(
+      context: context,
+      title: 'Supplier Statement',
+      fileName: 'supplier_statement_report',
+      headers: ['Date', 'Type', 'Particulars', 'Debit', 'Credit', 'Balance'],
+      rows: rows,
+      totalRow: [
+        '', '', 'TOTAL',
+        _report?.totalDebit ?? 0.0,
+        _report?.totalCredit ?? 0.0,
+        _report?.closingBalance ?? 0.0,
+      ],
+    );
+  }
+
+  Future<void> _sharePdf() async {
+    final list = _report?.data ?? [];
+    
+    final rows = <List<String>>[
+      ['', '', 'Opening Balance', '', '', 'Rs. ${(_report?.openingBalance ?? 0.0).toStringAsFixed(2)}'],
+    ];
+    
+    for (var item in list) {
+      rows.add([
+        item.date,
+        item.transType,
+        item.particulars,
+        item.debit == 0 ? '' : 'Rs. ${item.debit.toStringAsFixed(2)}',
+        item.credit == 0 ? '' : 'Rs. ${item.credit.toStringAsFixed(2)}',
+        'Rs. ${item.balance.toStringAsFixed(2)}',
+      ]);
+    }
+
+    await ReportExportService.sharePdf(
+      context: context,
+      title: 'Supplier Statement',
+      fileName: 'supplier_statement_report',
+      headers: ['Date', 'Type', 'Particulars', 'Debit', 'Credit', 'Balance'],
+      rows: rows,
+      totalRow: [
+        '', '', 'TOTAL',
+        'Rs. ${(_report?.totalDebit ?? 0.0).toStringAsFixed(2)}',
+        'Rs. ${(_report?.totalCredit ?? 0.0).toStringAsFixed(2)}',
+        'Rs. ${(_report?.closingBalance ?? 0.0).toStringAsFixed(2)}',
+      ],
+    );
+  }
+
   Widget _backBar() => Container(
         color: Colors.white,
         padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
@@ -670,18 +737,25 @@ class _SupplierStatementPageState extends State<SupplierStatementPage> {
             ),
             const Expanded(
               child: Center(
-                child: Padding(
-                  padding: EdgeInsets.only(right: 48.0),
-                  child: Text(
-                    'Supplier Statement',
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w700,
-                      color: _AppColors.textDark,
-                    ),
+                child: Text(
+                  'Supplier Statement',
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    color: _AppColors.textDark,
                   ),
                 ),
               ),
+            ),
+            IconButton(
+              icon: const Icon(Icons.share, color: _AppColors.primary, size: 20),
+              onPressed: _shareExcel,
+              tooltip: 'Share Excel',
+            ),
+            IconButton(
+              icon: const Icon(Icons.picture_as_pdf, color: _AppColors.primary, size: 20),
+              onPressed: _sharePdf,
+              tooltip: 'Share PDF',
             ),
           ],
         ),
@@ -900,14 +974,13 @@ class _SupplierStatementPageState extends State<SupplierStatementPage> {
       backgroundColor: _AppColors.bg,
       resizeToAvoidBottomInset: true,
       body: SafeArea(
-        top: false,
         child: AnimatedSwitcher(
           duration: const Duration(milliseconds: 250),
           layoutBuilder: (currentChild, previousChildren) => Stack(
             alignment: Alignment.topLeft,
             children: [
               ...previousChildren,
-              ?currentChild,
+              if (currentChild != null) currentChild,
             ],
           ),
           child: _showList ? _viewListBody() : _addNewBody(),

@@ -9,10 +9,11 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:trade_soft/shared_preference.dart';
+import '../Services/report_export_service.dart';
 
-// ══════════════════════════════════════════════════════════════════════════════
+// ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═  
 //  SUPPLIER BALANCE REPORT PAGE
-// ══════════════════════════════════════════════════════════════════════════════
+// ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═  
 
 class _AppColors {
   static const primary = Color(0xFF0D2B4E);
@@ -200,7 +201,7 @@ class _SupplierBalancePageState extends State<SupplierBalancePage> {
           children: [
             _lbl('Destination'),
             DropdownButtonFormField<String>(
-              initialValue: _destination,
+              value: _destination,
               onChanged: (v) => setState(() => _destination = v!),
               isExpanded: true,
               icon: const Icon(
@@ -350,6 +351,60 @@ class _SupplierBalancePageState extends State<SupplierBalancePage> {
     );
   }
 
+  Future<void> _shareExcel() async {
+    final list = _report?.data ?? [];
+    
+    final rows = <List<dynamic>>[];
+    for (var item in list) {
+      rows.add([
+        item.sno,
+        item.name,
+        item.mobile,
+        item.address,
+        item.amount,
+      ]);
+    }
+
+    await ReportExportService.shareExcel(
+      context: context,
+      title: 'Supplier Balance',
+      fileName: 'supplier_balance_report',
+      headers: ['S.No', 'Supplier Name', 'Mobile', 'Address', 'Amount (₹)'],
+      rows: rows,
+      totalRow: [
+        '', '', '', 'TOTAL',
+        _report?.total ?? 0.0,
+      ],
+    );
+  }
+
+  Future<void> _sharePdf() async {
+    final list = _report?.data ?? [];
+    
+    final rows = <List<String>>[];
+    for (var item in list) {
+      rows.add([
+        item.sno.toString(),
+        item.name,
+        item.mobile,
+        item.address,
+        'Rs. ${item.amount.toStringAsFixed(2)}',
+      ]);
+    }
+
+    await ReportExportService.sharePdf(
+      context: context,
+      title: 'Supplier Balance',
+      fileName: 'supplier_balance_report',
+      headers: ['S.No', 'Supplier Name', 'Mobile', 'Address', 'Amount (₹)'],
+      rows: rows,
+      totalRow: [
+        '', '', '', 'TOTAL',
+        'Rs. ${(_report?.total ?? 0.0).toStringAsFixed(2)}',
+      ],
+    );
+  }
+
   Widget _backBar() => Container(
         color: Colors.white,
         padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
@@ -367,18 +422,25 @@ class _SupplierBalancePageState extends State<SupplierBalancePage> {
             ),
             const Expanded(
               child: Center(
-                child: Padding(
-                  padding: EdgeInsets.only(right: 48.0),
-                  child: Text(
-                    'Supplier Balance',
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w700,
-                      color: _AppColors.textDark,
-                    ),
+                child: Text(
+                  'Supplier Balance',
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    color: _AppColors.textDark,
                   ),
                 ),
               ),
+            ),
+            IconButton(
+              icon: const Icon(Icons.share, color: _AppColors.primary, size: 20),
+              onPressed: _shareExcel,
+              tooltip: 'Share Excel',
+            ),
+            IconButton(
+              icon: const Icon(Icons.picture_as_pdf, color: _AppColors.primary, size: 20),
+              onPressed: _sharePdf,
+              tooltip: 'Share PDF',
             ),
           ],
         ),
@@ -421,8 +483,7 @@ class _SupplierBalancePageState extends State<SupplierBalancePage> {
       _currentPage = 0;
       startIndex = 0;
     }
-    final endIndex = (startIndex + _pageSize) < list.length ? (startIndex + _pageSize) : list.length;
-    final pageList = list.isEmpty ? <_SupplierBalanceItem>[] : list;
+    final pageList = list.isEmpty ? <_SupplierBalanceItem>[] : list.skip(startIndex).take(_pageSize).toList();
 
     return SingleChildScrollView(
       key: const ValueKey('viewList'),
@@ -604,14 +665,13 @@ class _SupplierBalancePageState extends State<SupplierBalancePage> {
       backgroundColor: _AppColors.bg,
       resizeToAvoidBottomInset: true,
       body: SafeArea(
-        top: false,
         child: AnimatedSwitcher(
           duration: const Duration(milliseconds: 250),
           layoutBuilder: (currentChild, previousChildren) => Stack(
             alignment: Alignment.topLeft,
             children: [
               ...previousChildren,
-              ?currentChild,
+              if (currentChild != null) currentChild,
             ],
           ),
           child: _showList ? _viewListBody() : _addNewBody(),
@@ -620,4 +680,3 @@ class _SupplierBalancePageState extends State<SupplierBalancePage> {
     );
   }
 }
-

@@ -8,6 +8,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:trade_soft/shared_preference.dart';
+import '../Services/report_export_service.dart';
 
 class _AppColors {
   static const primary = Color(0xFF0D2B4E);
@@ -360,6 +361,68 @@ class _DatewiseReceiptPageState extends State<DatewiseReceiptPage> {
         ),
       );
 
+  Future<void> _shareExcel() async {
+    final list = _report?.data ?? [];
+    
+    final rows = <List<dynamic>>[];
+    for (var item in list) {
+      rows.add([
+        item.sno,
+        item.date,
+        item.cashBank,
+        item.cheque,
+        item.neft,
+        item.total,
+      ]);
+    }
+
+    await ReportExportService.shareExcel(
+      context: context,
+      title: 'Datewise Receipt Report',
+      fileName: 'datewise_receipt_report',
+      headers: ['S.No', 'Date', 'Cash/Bank (₹)', 'Cheque (₹)', 'NEFT (₹)', 'Total (₹)'],
+      rows: rows,
+      totalRow: [
+        '', 'TOTAL',
+        _report?.totalCashBank ?? 0.0,
+        _report?.totalCheque ?? 0.0,
+        _report?.totalNeft ?? 0.0,
+        _report?.total ?? 0.0,
+      ],
+    );
+  }
+
+  Future<void> _sharePdf() async {
+    final list = _report?.data ?? [];
+    
+    final rows = <List<String>>[];
+    for (var item in list) {
+      rows.add([
+        item.sno.toString(),
+        item.date,
+        _fmtAmt(item.cashBank),
+        _fmtAmt(item.cheque),
+        _fmtAmt(item.neft),
+        _fmtAmt(item.total),
+      ]);
+    }
+
+    await ReportExportService.sharePdf(
+      context: context,
+      title: 'Datewise Receipt Report',
+      fileName: 'datewise_receipt_report',
+      headers: ['S.No', 'Date', 'Cash/Bank', 'Cheque', 'NEFT', 'Total'],
+      rows: rows,
+      totalRow: [
+        '', 'TOTAL',
+        _fmtAmt(_report?.totalCashBank ?? 0.0),
+        _fmtAmt(_report?.totalCheque ?? 0.0),
+        _fmtAmt(_report?.totalNeft ?? 0.0),
+        _fmtAmt(_report?.total ?? 0.0),
+      ],
+    );
+  }
+
   Widget _buildDataCell(String text, {
     bool alignRight = false,
     bool isBold = false,
@@ -395,19 +458,25 @@ class _DatewiseReceiptPageState extends State<DatewiseReceiptPage> {
                 onPressed: () => setState(() => _showList = false),
               ),
               const Expanded(
-                child: Center(
-                  child: Padding(
-                    padding: EdgeInsets.only(right: 48.0),
-                    child: Text(
-                      'Datewise Receipt Reports',
-                      style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
-                        color: _AppColors.textDark,
-                      ),
-                    ),
+                child: Text(
+                  'Datewise Receipt Report',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    color: _AppColors.textDark,
                   ),
                 ),
+              ),
+              IconButton(
+                icon: const Icon(Icons.share, size: 20, color: _AppColors.primaryLight),
+                onPressed: _shareExcel,
+                tooltip: 'Share Excel',
+              ),
+              IconButton(
+                icon: const Icon(Icons.picture_as_pdf, size: 20, color: _AppColors.primaryLight),
+                onPressed: _sharePdf,
+                tooltip: 'Share PDF',
               ),
             ],
           ),

@@ -1,3 +1,6 @@
+﻿import 'dart:convert';
+
+import '../Services/http_service.dart';
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
@@ -51,7 +54,7 @@ class OpeningStockProvider extends ChangeNotifier {
       final lt = await SessionManager.getLt();
       final ln = await SessionManager.getLn();
 
-      final response = await http.post(
+      final response = await HttpService.post(
         Uri.parse(_baseUrl),
         headers: {'Content-Type': 'application/x-www-form-urlencoded'},
         body: {
@@ -96,7 +99,7 @@ class OpeningStockProvider extends ChangeNotifier {
       final lt = await SessionManager.getLt();
       final ln = await SessionManager.getLn();
 
-      final response = await http.post(
+      final response = await HttpService.post(
         Uri.parse(_baseUrl),
         headers: {'Content-Type': 'application/x-www-form-urlencoded'},
         body: {
@@ -145,7 +148,7 @@ class OpeningStockProvider extends ChangeNotifier {
       final lt = await SessionManager.getLt();
       final ln = await SessionManager.getLn();
 
-      final response = await http.post(
+      final response = await HttpService.post(
         Uri.parse(_baseUrl),
         headers: {'Content-Type': 'application/x-www-form-urlencoded'},
         body: {
@@ -226,7 +229,7 @@ class OpeningStockProvider extends ChangeNotifier {
       notifyListeners();
       return true;
       /*
-      final response = await http.post(
+      final response = await HttpService.post(
         Uri.parse(_baseUrl),
         headers: {'Content-Type': 'application/x-www-form-urlencoded'},
         body: body,

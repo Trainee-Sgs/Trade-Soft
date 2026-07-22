@@ -1,13 +1,10 @@
 import 'dart:convert';
-import 'package:excel/excel.dart' hide Border;
-import 'package:pdf/widgets.dart' as pw;
-import 'package:pdf/pdf.dart';
-import 'dart:io';
+
+import '../Services/http_service.dart';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
-import 'package:path_provider/path_provider.dart';
-import 'package:share_plus/share_plus.dart';
 import 'package:trade_soft/shared_preference.dart';
+import '../Services/report_export_service.dart';
 
 // ══════════════════════════════════════════════════════════════════════════════
 //  TAXWISE SALES RETURN REPORT PAGE
@@ -175,7 +172,7 @@ class _TaxwiseSalesReturnReportPageState extends State<TaxwiseSalesReturnReportP
   Future<void> _fetchCategories() async {
     try {
       final s = await _session();
-      final res = await http.post(
+      final res = await HttpService.post(
         Uri.parse('https://tradesoft.co.in/api/mobile/index.php'),
         headers: {'Content-Type': 'application/x-www-form-urlencoded'},
         body: {'type': '48', ...s},
@@ -193,7 +190,7 @@ class _TaxwiseSalesReturnReportPageState extends State<TaxwiseSalesReturnReportP
   Future<void> _fetchSalesTypes() async {
     try {
       final s = await _session();
-      final res = await http.post(
+      final res = await HttpService.post(
         Uri.parse('https://tradesoft.co.in/api/mobile/index.php'),
         headers: {'Content-Type': 'application/x-www-form-urlencoded'},
         body: {'type': '71', ...s, 'list_id': '19'},
@@ -211,7 +208,7 @@ class _TaxwiseSalesReturnReportPageState extends State<TaxwiseSalesReturnReportP
   Future<void> _fetchTaxTypes() async {
     try {
       final s = await _session();
-      final res = await http.post(
+      final res = await HttpService.post(
         Uri.parse('https://tradesoft.co.in/api/mobile/index.php'),
         headers: {'Content-Type': 'application/x-www-form-urlencoded'},
         body: {'type': '71', ...s, 'list_id': '15'},
@@ -383,22 +380,37 @@ class _TaxwiseSalesReturnReportPageState extends State<TaxwiseSalesReturnReportP
     );
   }
 
-  // ── Share ────────────────────────────────═══════════════════════════════════
-  Future<void> _shareCsv() async {
+  Future<void> _shareExcel() async {
     if (_report == null) return;
-    try {
-      String csv = '${_kHeaders.join(',')}\n';
-      for (final item in _report!.items) {
-        csv += '"${item.sno}","${item.date}","${item.name}","${item.pname}",${item.price},${item.qty},"${item.taxPer}",${item.cgst},${item.sgst},${item.taxtotal},${item.total}\n';
-      }
-      csv += ',,,,,,,,,TOTAL,${_report!.total}\n';
-      final dir  = await getTemporaryDirectory();
-      final file = File('${dir.path}/taxwise_sales_return_report.csv');
-      await file.writeAsString(csv, encoding: utf8);
-      await Share.shareXFiles([XFile(file.path, mimeType: 'text/csv')], subject: 'Taxwise Sales Return Report');
-    } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('CSV error: $e')));
-    }
+    await ReportExportService.shareExcel(
+      context: context,
+      title: 'Taxwise Sales Return Report',
+      fileName: 'taxwise_sales_return_report',
+      headers: _kHeaders,
+      rows: _report!.items.map((item) => [
+        item.sno, item.date, item.name, item.pname,
+        item.price, item.qty, '${item.taxPer}%',
+        item.cgst, item.sgst, item.taxtotal, item.total,
+      ]).toList(),
+      totalRow: ['TOTAL', '', '', '', '', '', '', '', '', '', _report!.total],
+    );
+  }
+
+  Future<void> _sharePdf() async {
+    if (_report == null) return;
+    await ReportExportService.sharePdf(
+      context: context,
+      title: 'Taxwise Sales Return Report',
+      fileName: 'taxwise_sales_return_report',
+      headers: _kHeaders,
+      rows: _report!.items.map((item) => [
+        item.sno, item.date, item.name, item.pname,
+        _fmtAmt(item.price), item.qty.toString(), '${item.taxPer}%',
+        _fmtAmt(item.cgst), _fmtAmt(item.sgst),
+        _fmtAmt(item.taxtotal), _fmtAmt(item.total),
+      ]).toList(),
+      totalRow: ['TOTAL', '', '', '', '', '', '', '', '', '', _fmtAmt(_report!.total)],
+    );
   }
 
   // ── Cell widgets ────────────────────────────────────────────────────────────
@@ -533,8 +545,14 @@ class _TaxwiseSalesReturnReportPageState extends State<TaxwiseSalesReturnReportP
                 style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: _AppColors.textDark)),
           ),
           IconButton(
-            icon: const Icon(Icons.share_outlined, size: 20, color: _AppColors.primaryLight),
-            onPressed: _report != null ? _shareCsv : null,
+            icon: const Icon(Icons.share, size: 20, color: _AppColors.primaryLight),
+            onPressed: _report != null ? _shareExcel : null,
+            tooltip: 'Share Excel',
+          ),
+          IconButton(
+            icon: const Icon(Icons.picture_as_pdf, size: 20, color: _AppColors.primaryLight),
+            onPressed: _report != null ? _sharePdf : null,
+            tooltip: 'Share PDF',
           ),
         ]),
       ),

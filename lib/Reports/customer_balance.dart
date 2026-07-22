@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:trade_soft/shared_preference.dart';
+import '../Services/report_export_service.dart';
 
 // ══════════════════════════════════════════════════════════════════════════════
 //  CUSTOMER BALANCE PAGE
@@ -827,14 +828,13 @@ class _CustomerBalancePageState extends State<CustomerBalancePage> {
       backgroundColor: _AppColors.bg,
       resizeToAvoidBottomInset: true,
       body: SafeArea(
-        top: false,
         child: AnimatedSwitcher(
           duration: const Duration(milliseconds: 250),
           layoutBuilder: (currentChild, previousChildren) => Stack(
             alignment: Alignment.topLeft,
             children: [
               ...previousChildren,
-              ?currentChild,
+              if (currentChild != null) currentChild,
             ],
           ),
           child: _showList ? _viewListBody() : _addNewBody(),

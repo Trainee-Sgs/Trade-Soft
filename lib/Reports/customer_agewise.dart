@@ -9,6 +9,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:trade_soft/shared_preference.dart';
+import '../Services/report_export_service.dart';
 
 // ══════════════════════════════════════════════════════════════════════════════
 //  CUSTOMER AGEWISE REPORT PAGE
@@ -748,7 +749,7 @@ class _CustomerAgewisePageState extends State<CustomerAgewisePage> {
             alignment: Alignment.topLeft,
             children: [
               ...previousChildren,
-              ?currentChild,
+              if (currentChild != null) currentChild,
             ],
           ),
           child: _showList ? _viewListBody() : _addNewBody(),
@@ -758,121 +759,73 @@ class _CustomerAgewisePageState extends State<CustomerAgewisePage> {
   }
 
   Future<void> _shareExcel() async {
-    try {
-      final dir = await getTemporaryDirectory();
-      final list = _report?.data ?? [];
-
-      var excel = Excel.createExcel();
-      Sheet sheetObject = excel['Sheet1'];
-
-      sheetObject.appendRow([
-        TextCellValue('S.No'),
-        TextCellValue('Customer Name'),
-        TextCellValue('1-30'),
-        TextCellValue('31-60'),
-        TextCellValue('61-90'),
-        TextCellValue('91-120'),
-        TextCellValue('120+'),
-        TextCellValue('Total'),
+    final list = _report?.data ?? [];
+    
+    final rows = <List<dynamic>>[];
+    for (var i = 0; i < list.length; i++) {
+      rows.add([
+        i + 1,
+        list[i].name,
+        list[i].agp1,
+        list[i].agp2,
+        list[i].agp3,
+        list[i].agp4,
+        list[i].agp5,
+        list[i].total,
       ]);
-
-      for (int i = 0; i < list.length; i++) {
-        final item = list[i];
-        sheetObject.appendRow([
-          IntCellValue(i + 1),
-          TextCellValue(item.name),
-          DoubleCellValue(item.agp1),
-          DoubleCellValue(item.agp2),
-          DoubleCellValue(item.agp3),
-          DoubleCellValue(item.agp4),
-          DoubleCellValue(item.agp5),
-          DoubleCellValue(item.total),
-        ]);
-      }
-
-      sheetObject.appendRow([
-        TextCellValue(''),
-        TextCellValue('TOTAL'),
-        DoubleCellValue(_report?.sumAgp1 ?? 0.0),
-        DoubleCellValue(_report?.sumAgp2 ?? 0.0),
-        DoubleCellValue(_report?.sumAgp3 ?? 0.0),
-        DoubleCellValue(_report?.sumAgp4 ?? 0.0),
-        DoubleCellValue(_report?.sumAgp5 ?? 0.0),
-        DoubleCellValue(_report?.sumTotal ?? 0.0),
-      ]);
-
-      var fileBytes = excel.save();
-      final file = File('${dir.path}/customer_agewise_report.xlsx');
-      await file.writeAsBytes(fileBytes!);
-
-      await Share.shareXFiles([XFile(file.path, mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')], subject: 'Customer Agewise Report');
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Error sharing Excel: $e')));
-      }
     }
+
+    await ReportExportService.shareExcel(
+      context: context,
+      title: 'Customer Agewise Report',
+      fileName: 'customer_agewise_report',
+      headers: ['S.No', 'Customer Name', '1-30', '31-60', '61-90', '91-120', '120+', 'Total'],
+      rows: rows,
+      totalRow: [
+        '', 'TOTAL',
+        _report?.sumAgp1 ?? 0.0,
+        _report?.sumAgp2 ?? 0.0,
+        _report?.sumAgp3 ?? 0.0,
+        _report?.sumAgp4 ?? 0.0,
+        _report?.sumAgp5 ?? 0.0,
+        _report?.sumTotal ?? 0.0,
+      ],
+    );
   }
 
   Future<void> _sharePdf() async {
-    try {
-      final dir = await getTemporaryDirectory();
-      final list = _report?.data ?? [];
-
-      final pdf = pw.Document();
-
-      pdf.addPage(
-        pw.MultiPage(
-          pageFormat: PdfPageFormat.a4.landscape,
-          build: (context) => [
-            pw.Header(
-              level: 0,
-              child: pw.Text('Customer Agewise Report', style: pw.TextStyle(fontSize: 18, fontWeight: pw.FontWeight.bold)),
-            ),
-            pw.TableHelper.fromTextArray(
-              context: context,
-              headers: ['S.No', 'Customer Name', '1-30', '31-60', '61-90', '91-120', '120+', 'Total'],
-              data: List<List<dynamic>>.generate(
-                list.length,
-                (index) => [
-                  index + 1,
-                  list[index].name,
-                  'Rs. ${list[index].agp1.toStringAsFixed(2)}',
-                  'Rs. ${list[index].agp2.toStringAsFixed(2)}',
-                  'Rs. ${list[index].agp3.toStringAsFixed(2)}',
-                  'Rs. ${list[index].agp4.toStringAsFixed(2)}',
-                  'Rs. ${list[index].agp5.toStringAsFixed(2)}',
-                  'Rs. ${list[index].total.toStringAsFixed(2)}',
-                ],
-              ),
-            ),
-            pw.SizedBox(height: 20),
-            pw.Align(
-              alignment: pw.Alignment.centerRight,
-              child: pw.Column(
-                crossAxisAlignment: pw.CrossAxisAlignment.end,
-                children: [
-                  pw.Text('Total 1-30: Rs. ${(_report?.sumAgp1 ?? 0.0).toStringAsFixed(2)}', style: pw.TextStyle(fontWeight: pw.FontWeight.bold)),
-                  pw.Text('Total 31-60: Rs. ${(_report?.sumAgp2 ?? 0.0).toStringAsFixed(2)}', style: pw.TextStyle(fontWeight: pw.FontWeight.bold)),
-                  pw.Text('Total 61-90: Rs. ${(_report?.sumAgp3 ?? 0.0).toStringAsFixed(2)}', style: pw.TextStyle(fontWeight: pw.FontWeight.bold)),
-                  pw.Text('Total 91-120: Rs. ${(_report?.sumAgp4 ?? 0.0).toStringAsFixed(2)}', style: pw.TextStyle(fontWeight: pw.FontWeight.bold)),
-                  pw.Text('Total 120+: Rs. ${(_report?.sumAgp5 ?? 0.0).toStringAsFixed(2)}', style: pw.TextStyle(fontWeight: pw.FontWeight.bold)),
-                  pw.Text('Grand Total: Rs. ${(_report?.sumTotal ?? 0.0).toStringAsFixed(2)}', style: pw.TextStyle(fontWeight: pw.FontWeight.bold)),
-                ],
-              ),
-            ),
-          ],
-        ),
-      );
-
-      final file = File('${dir.path}/customer_agewise_report.pdf');
-      await file.writeAsBytes(await pdf.save());
-
-      await Share.shareXFiles([XFile(file.path, mimeType: 'application/pdf')], subject: 'Customer Agewise Report');
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Error sharing PDF: $e')));
-      }
+    final list = _report?.data ?? [];
+    
+    final rows = <List<String>>[];
+    for (var i = 0; i < list.length; i++) {
+      rows.add([
+        (i + 1).toString(),
+        list[i].name,
+        'Rs. ${list[i].agp1.toStringAsFixed(2)}',
+        'Rs. ${list[i].agp2.toStringAsFixed(2)}',
+        'Rs. ${list[i].agp3.toStringAsFixed(2)}',
+        'Rs. ${list[i].agp4.toStringAsFixed(2)}',
+        'Rs. ${list[i].agp5.toStringAsFixed(2)}',
+        'Rs. ${list[i].total.toStringAsFixed(2)}',
+      ]);
     }
+
+    await ReportExportService.sharePdf(
+      context: context,
+      title: 'Customer Agewise Report',
+      fileName: 'customer_agewise_report',
+      headers: ['S.No', 'Customer Name', '1-30', '31-60', '61-90', '91-120', '120+', 'Total'],
+      rows: rows,
+      totalRow: [
+        '', 'TOTAL',
+        'Rs. ${(_report?.sumAgp1 ?? 0.0).toStringAsFixed(2)}',
+        'Rs. ${(_report?.sumAgp2 ?? 0.0).toStringAsFixed(2)}',
+        'Rs. ${(_report?.sumAgp3 ?? 0.0).toStringAsFixed(2)}',
+        'Rs. ${(_report?.sumAgp4 ?? 0.0).toStringAsFixed(2)}',
+        'Rs. ${(_report?.sumAgp5 ?? 0.0).toStringAsFixed(2)}',
+        'Rs. ${(_report?.sumTotal ?? 0.0).toStringAsFixed(2)}',
+      ],
+    );
   }
 }
 

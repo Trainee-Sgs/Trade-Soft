@@ -66,10 +66,18 @@ class InvoiceItem {
 
   bool get isDiscPercent {
     final t = discType.trim().toLowerCase();
-    return t == '%' || t.contains('%') || t.contains('percent');
+    if (t == '2' || t == '₹' || t == 'rs' || t == 'inr' || t.contains('rupee') || t.contains('amt') || t.contains('amount') || t.contains('flat') || t.contains('fixed')) {
+      return false;
+    }
+    return t == '%' || t == '1' || t.contains('%') || t.contains('percent') || t.contains('per') || t.contains('p');
   }
 
-  double get discAmt => disc;
+  double get discAmt {
+    if (isDiscPercent) {
+      return (price * qty) * (disc / 100);
+    }
+    return disc;
+  }
 
   double get discPct {
     if (isDiscPercent) return disc;
@@ -158,7 +166,7 @@ class _PurchaseInvoicePageState extends State<PurchaseInvoicePage> {
   int _tab = 1; // Default: VIEW LIST
 
   // 0: Invoice Settings, 1: Supplier Details, 2: Invoice Info, 3: Order Items, 4: Payment & Delivery
-  final List<bool> _expanded = [false, true, false, false, false];
+  final List<bool> _expanded = [false, true, false, true, false];
 
   // ── Supplier overlay ──────────────────────────────────────────────────────
   PiSupplierModel? _selectedSupplier;

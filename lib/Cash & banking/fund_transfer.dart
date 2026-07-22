@@ -1,4 +1,5 @@
-import 'dart:convert';
+﻿import 'dart:convert';
+import '../Services/http_service.dart';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:provider/provider.dart';
@@ -74,7 +75,7 @@ class FundTransferProvider extends ChangeNotifier {
         'device_id': deviceId,
       };
 
-      final response = await http.post(
+      final response = await HttpService.post(
         Uri.parse(_baseUrl),
         headers: {'Content-Type': 'application/x-www-form-urlencoded'},
         body: body,
@@ -132,7 +133,7 @@ class FundTransferProvider extends ChangeNotifier {
         'device_id': deviceId,
       };
 
-      final response = await http.post(
+      final response = await HttpService.post(
         Uri.parse(_baseUrl),
         headers: {'Content-Type': 'application/x-www-form-urlencoded'},
         body: body,
@@ -245,7 +246,7 @@ class FundTransferProvider extends ChangeNotifier {
         'refr': reference,
       };
 
-      final response = await http.post(
+      final response = await HttpService.post(
         Uri.parse(_baseUrl),
         headers: {'Content-Type': 'application/x-www-form-urlencoded'},
         body: body,

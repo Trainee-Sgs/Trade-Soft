@@ -9,6 +9,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:trade_soft/shared_preference.dart';
+import '../Services/report_export_service.dart';
 
 // ══════════════════════════════════════════════════════════════════════════════
 //  CUSTOMER BALANCE DETAIL REPORT PAGE
@@ -775,7 +776,7 @@ class _CustomerBalanceDetailPageState extends State<CustomerBalanceDetailPage> {
             alignment: Alignment.topLeft,
             children: [
               ...previousChildren,
-              ?currentChild,
+              if (currentChild != null) currentChild,
             ],
           ),
           child: _showList ? _viewListBody() : _addNewBody(),
@@ -785,111 +786,65 @@ class _CustomerBalanceDetailPageState extends State<CustomerBalanceDetailPage> {
   }
 
   Future<void> _shareExcel() async {
-    try {
-      final dir = await getTemporaryDirectory();
-      final list = _report?.data ?? [];
-
-      var excel = Excel.createExcel();
-      Sheet sheetObject = excel['Sheet1'];
-
-      sheetObject.appendRow([
-        TextCellValue('S.No'),
-        TextCellValue('Customer Name'),
-        TextCellValue('Opening'),
-        TextCellValue('Sales'),
-        TextCellValue('Receipt'),
-        TextCellValue('Closing'),
+    final list = _report?.data ?? [];
+    
+    final rows = <List<dynamic>>[];
+    for (var i = 0; i < list.length; i++) {
+      rows.add([
+        i + 1,
+        list[i].name,
+        list[i].opening,
+        list[i].sales,
+        list[i].receipt,
+        list[i].closing,
       ]);
-
-      for (int i = 0; i < list.length; i++) {
-        final item = list[i];
-        sheetObject.appendRow([
-          IntCellValue(i + 1),
-          TextCellValue(item.name),
-          DoubleCellValue(item.opening),
-          DoubleCellValue(item.sales),
-          DoubleCellValue(item.receipt),
-          DoubleCellValue(item.closing),
-        ]);
-      }
-
-      sheetObject.appendRow([
-        TextCellValue(''),
-        TextCellValue('TOTAL'),
-        DoubleCellValue(_report?.totalOpening ?? 0.0),
-        DoubleCellValue(_report?.totalSales ?? 0.0),
-        DoubleCellValue(_report?.totalReceipt ?? 0.0),
-        DoubleCellValue(_report?.totalClosing ?? 0.0),
-      ]);
-
-      var fileBytes = excel.save();
-      final file = File('${dir.path}/customer_balance_detail_report.xlsx');
-      await file.writeAsBytes(fileBytes!);
-
-      await Share.shareXFiles([XFile(file.path, mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')], subject: 'Customer Balance Detail Report');
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Error sharing Excel: $e')));
-      }
     }
+
+    await ReportExportService.shareExcel(
+      context: context,
+      title: 'Customer Balance Detail Report',
+      fileName: 'customer_balance_detail_report',
+      headers: ['S.No', 'Customer Name', 'Opening (₹)', 'Sales (₹)', 'Receipt (₹)', 'Closing (₹)'],
+      rows: rows,
+      totalRow: [
+        '', 'TOTAL',
+        _report?.totalOpening ?? 0.0,
+        _report?.totalSales ?? 0.0,
+        _report?.totalReceipt ?? 0.0,
+        _report?.totalClosing ?? 0.0,
+      ],
+    );
   }
 
   Future<void> _sharePdf() async {
-    try {
-      final dir = await getTemporaryDirectory();
-      final list = _report?.data ?? [];
-
-      final pdf = pw.Document();
-
-      pdf.addPage(
-        pw.MultiPage(
-          pageFormat: PdfPageFormat.a4,
-          build: (context) => [
-            pw.Header(
-              level: 0,
-              child: pw.Text('Customer Balance Detail Report', style: pw.TextStyle(fontSize: 18, fontWeight: pw.FontWeight.bold)),
-            ),
-            pw.TableHelper.fromTextArray(
-              context: context,
-              headers: ['S.No', 'Customer Name', 'Opening', 'Sales', 'Receipt', 'Closing'],
-              data: List<List<dynamic>>.generate(
-                list.length,
-                (index) => [
-                  index + 1,
-                  list[index].name,
-                  'Rs. ${list[index].opening.toStringAsFixed(2)}',
-                  'Rs. ${list[index].sales.toStringAsFixed(2)}',
-                  'Rs. ${list[index].receipt.toStringAsFixed(2)}',
-                  'Rs. ${list[index].closing.toStringAsFixed(2)}',
-                ],
-              ),
-            ),
-            pw.SizedBox(height: 20),
-            pw.Align(
-              alignment: pw.Alignment.centerRight,
-              child: pw.Column(
-                crossAxisAlignment: pw.CrossAxisAlignment.end,
-                children: [
-                  pw.Text('Total Opening: Rs. ${(_report?.totalOpening ?? 0.0).toStringAsFixed(2)}', style: pw.TextStyle(fontWeight: pw.FontWeight.bold)),
-                  pw.Text('Total Sales: Rs. ${(_report?.totalSales ?? 0.0).toStringAsFixed(2)}', style: pw.TextStyle(fontWeight: pw.FontWeight.bold)),
-                  pw.Text('Total Receipt: Rs. ${(_report?.totalReceipt ?? 0.0).toStringAsFixed(2)}', style: pw.TextStyle(fontWeight: pw.FontWeight.bold)),
-                  pw.Text('Total Closing: Rs. ${(_report?.totalClosing ?? 0.0).toStringAsFixed(2)}', style: pw.TextStyle(fontWeight: pw.FontWeight.bold)),
-                ],
-              ),
-            ),
-          ],
-        ),
-      );
-
-      final file = File('${dir.path}/customer_balance_detail_report.pdf');
-      await file.writeAsBytes(await pdf.save());
-
-      await Share.shareXFiles([XFile(file.path, mimeType: 'application/pdf')], subject: 'Customer Balance Detail Report');
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Error sharing PDF: $e')));
-      }
+    final list = _report?.data ?? [];
+    
+    final rows = <List<String>>[];
+    for (var i = 0; i < list.length; i++) {
+      rows.add([
+        (i + 1).toString(),
+        list[i].name,
+        'Rs. ${list[i].opening.toStringAsFixed(2)}',
+        'Rs. ${list[i].sales.toStringAsFixed(2)}',
+        'Rs. ${list[i].receipt.toStringAsFixed(2)}',
+        'Rs. ${list[i].closing.toStringAsFixed(2)}',
+      ]);
     }
+
+    await ReportExportService.sharePdf(
+      context: context,
+      title: 'Customer Balance Detail Report',
+      fileName: 'customer_balance_detail_report',
+      headers: ['S.No', 'Customer Name', 'Opening', 'Sales', 'Receipt', 'Closing'],
+      rows: rows,
+      totalRow: [
+        '', 'TOTAL',
+        'Rs. ${(_report?.totalOpening ?? 0.0).toStringAsFixed(2)}',
+        'Rs. ${(_report?.totalSales ?? 0.0).toStringAsFixed(2)}',
+        'Rs. ${(_report?.totalReceipt ?? 0.0).toStringAsFixed(2)}',
+        'Rs. ${(_report?.totalClosing ?? 0.0).toStringAsFixed(2)}',
+      ],
+    );
   }
 }
 

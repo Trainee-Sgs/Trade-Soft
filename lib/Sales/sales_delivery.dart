@@ -1,4 +1,7 @@
 import 'dart:async';
+
+import '../Services/http_service.dart';
+import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
@@ -56,7 +59,15 @@ class DeliveryItem {
   double get disc => double.tryParse(discCtrl.text) ?? 0;
   double get taxPct => double.tryParse(tax) ?? 0;
   double get subtotal => price * qty;
-  double get discAmt => discType == '%' ? subtotal * disc / 100 : disc;
+  bool get isDiscPercent {
+    final t = discType.trim().toLowerCase();
+    if (t == '2' || t == '₹' || t == 'rs' || t == 'inr' || t.contains('rupee') || t.contains('amt') || t.contains('amount') || t.contains('flat') || t.contains('fixed')) {
+      return false;
+    }
+    return t == '%' || t == '1' || t.contains('%') || t.contains('percent') || t.contains('per') || t.contains('p');
+  }
+
+  double get discAmt => isDiscPercent ? subtotal * disc / 100 : disc;
 
   double get taxableSubTotal {
     if (isIncludeTax) {
@@ -777,7 +788,7 @@ class _SalesDeliveryPageState extends State<SalesDeliveryPage> {
         'ln': ln.toString(),
       };
 
-      final response = await http.post(
+      final response = await HttpService.post(
         Uri.parse('https://tradesoft.co.in/api/mobile/index.php'),
         headers: {'Content-Type': 'application/x-www-form-urlencoded'},
         body: body,

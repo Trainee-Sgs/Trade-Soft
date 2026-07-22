@@ -1,3 +1,6 @@
+﻿import 'dart:convert';
+
+import '../Services/http_service.dart';
 import 'dart:convert';
 import 'package:excel/excel.dart' hide Border;
 import 'package:pdf/widgets.dart' as pw;
@@ -170,7 +173,7 @@ class _BillWiseReceiptReportPageState extends State<BillWiseReceiptReportPage> {
   Future<void> _fetchPayTypes() async {
     try {
       final s = await _session();
-      final res = await http.post(
+      final res = await HttpService.post(
         Uri.parse('https://tradesoft.co.in/api/mobile/index.php'),
         headers: {'Content-Type': 'application/x-www-form-urlencoded'},
         body: {'type': '71', ...s, 'list_id': '22'},
@@ -188,7 +191,7 @@ class _BillWiseReceiptReportPageState extends State<BillWiseReceiptReportPage> {
   Future<void> _fetchAccounts() async {
     try {
       final s = await _session();
-      final res = await http.post(
+      final res = await HttpService.post(
         Uri.parse('https://tradesoft.co.in/api/mobile/index.php'),
         headers: {'Content-Type': 'application/x-www-form-urlencoded'},
         body: {'type': '59', ...s},
@@ -206,7 +209,7 @@ class _BillWiseReceiptReportPageState extends State<BillWiseReceiptReportPage> {
   Future<void> _fetchNames() async {
     try {
       final s = await _session();
-      final res = await http.post(
+      final res = await HttpService.post(
         Uri.parse('https://tradesoft.co.in/api/mobile/index.php'),
         headers: {'Content-Type': 'application/x-www-form-urlencoded'},
         body: {'type': '48', ...s},

@@ -1,4 +1,7 @@
 import 'dart:convert';
+
+import '../Services/http_service.dart';
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:provider/provider.dart';
@@ -56,7 +59,15 @@ class _ReturnItem {
   double get qty      => double.tryParse(qtyCtrl.text)   ?? 1;
   double get disc     => double.tryParse(discCtrl.text)  ?? 0;
   double get taxPct   => double.tryParse(tax)            ?? 0;
-  double get discAmt => disc;
+  bool get isDiscPercent {
+    final t = discType.trim().toLowerCase();
+    if (t == '2' || t == '₹' || t == 'rs' || t == 'inr' || t.contains('rupee') || t.contains('amt') || t.contains('amount') || t.contains('flat') || t.contains('fixed')) {
+      return false;
+    }
+    return t == '%' || t == '1' || t.contains('%') || t.contains('percent') || t.contains('per') || t.contains('p');
+  }
+
+  double get discAmt => isDiscPercent ? (price * qty) * (disc / 100) : disc;
 
   double get taxableSubTotal {
     if (isIncludeTax) {
@@ -455,7 +466,7 @@ class _PurchaseReturnInvoicePageState extends State<PurchaseReturnInvoicePage> {
       debugPrint('ðŸ” [VendorSearch] POST type=73 cid=$cid search=$query');
 
       final url      = Uri.parse('https://tradesoft.co.in/api/mobile/index.php');
-      final response = await http.post(url, body: {
+      final response = await HttpService.post(url, body: {
         'type'  : '73',
         'cid'   : cid.toString(),
         'uid'   : uid.toString(),
@@ -691,7 +702,7 @@ class _PurchaseReturnInvoicePageState extends State<PurchaseReturnInvoicePage> {
       final deviceId = await SessionManager.getDeviceId();
 
       final url = Uri.parse('https://tradesoft.co.in/api/mobile/index.php');
-      final response = await http.post(url, body: {
+      final response = await HttpService.post(url, body: {
         'cid':       (cid.toString() == '0' || cid.toString().isEmpty) ? '' : cid.toString(),
         'type':      '70',
         'device_id': (deviceId.toString().isEmpty) ? '123' : deviceId.toString(),
@@ -909,7 +920,7 @@ class _PurchaseReturnInvoicePageState extends State<PurchaseReturnInvoicePage> {
       body.forEach((k, v) => debugPrint('   $k = $v'));
 
       final url      = Uri.parse('https://tradesoft.co.in/api/mobile/index.php');
-      final response = await http.post(url, body: body);
+      final response = await HttpService.post(url, body: body);
 
       debugPrint('ðŸ“¥ [SaveReturn] STATUS CODE : ${response.statusCode}');
       debugPrint('ðŸ“¥ [SaveReturn] RAW RESPONSE: ${response.body}');

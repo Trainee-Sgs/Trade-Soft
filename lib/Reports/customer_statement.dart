@@ -9,6 +9,7 @@ import 'package:pdf/pdf.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:trade_soft/shared_preference.dart';
+import '../Services/report_export_service.dart';
 
 // ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═ ═  
 //  CUSTOMER STATEMENT PAGE
@@ -854,30 +855,6 @@ class _CustomerStatementPageState extends State<CustomerStatementPage> {
           ),
         ),
         _buildCustomerHeaderCard(sw, sh),
-        if (_report != null)
-          Container(
-            color: Colors.white,
-            padding: EdgeInsets.fromLTRB(sw * 0.040, 0, sw * 0.040, sh * 0.016),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                summaryItem(
-                  'OPENING',
-                  _report!.openingBalance,
-                  _AppColors.primaryLight,
-                ),
-                summaryItem('DEBIT', _report!.totalDebit, _AppColors.red),
-                summaryItem('CREDIT', _report!.totalCredit, _AppColors.green),
-                summaryItem(
-                  'CLOSING',
-                  _report!.closingBalance,
-                  _AppColors.primary,
-                ),
-              ],
-            ),
-          ),
-        const Divider(height: 1, thickness: 1, color: _AppColors.border),
-
         Expanded(
           child: list.isEmpty
               ? Padding(
@@ -913,7 +890,7 @@ class _CustomerStatementPageState extends State<CustomerStatementPage> {
                         scrollDirection: Axis.horizontal,
                         physics: const BouncingScrollPhysics(),
                         child: SizedBox(
-                          width: sw > 770 ? sw - 28 : 770,
+                          width: sw > 690 ? sw - 28 : 690.0,
                           child: Column(
                             children: [
                               Table(
@@ -922,7 +899,7 @@ class _CustomerStatementPageState extends State<CustomerStatementPage> {
                                   0: FixedColumnWidth(90), // DATE
                                   1: FixedColumnWidth(90), // REF
                                   2: FixedColumnWidth(90), // TYPE
-                                  3: FixedColumnWidth(140), // PARTICULARS
+                                  3: FlexColumnWidth(), // PARTICULARS
                                   4: FixedColumnWidth(90), // DEBIT
                                   5: FixedColumnWidth(90), // CREDIT
                                   6: FixedColumnWidth(100), // BALANCE
@@ -1047,7 +1024,28 @@ class _CustomerStatementPageState extends State<CustomerStatementPage> {
                 ),
         ),
         const Divider(height: 1, thickness: 1, color: _AppColors.border),
-        _buildTotalRow(),
+        if (_report != null)
+          Container(
+            color: Colors.white,
+            padding: EdgeInsets.fromLTRB(sw * 0.040, sh * 0.016, sw * 0.040, sh * 0.016),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                summaryItem(
+                  'OPENING',
+                  _report!.openingBalance,
+                  _AppColors.primaryLight,
+                ),
+                summaryItem('DEBIT', _report!.totalDebit, _AppColors.red),
+                summaryItem('CREDIT', _report!.totalCredit, _AppColors.green),
+                summaryItem(
+                  'CLOSING',
+                  _report!.closingBalance,
+                  _AppColors.primary,
+                ),
+              ],
+            ),
+          ),
       ],
     );
   }
@@ -1101,7 +1099,7 @@ class _CustomerStatementPageState extends State<CustomerStatementPage> {
             alignment: Alignment.topLeft,
             children: [
               ...previousChildren,
-              ?currentChild,
+              if (currentChild != null) currentChild,
             ],
           ),
           child: _showList ? _viewListBody() : _addNewBody(),
@@ -1180,134 +1178,64 @@ class _CustomerStatementPageState extends State<CustomerStatementPage> {
   }
 
   Future<void> _shareExcel() async {
-    try {
-      final dir = await getTemporaryDirectory();
-      final list = _report?.data ?? [];
-
-      var excel = Excel.createExcel();
-      Sheet sheetObject = excel['Sheet1'];
-
-      sheetObject.appendRow([
-        TextCellValue('Date'),
-        TextCellValue('Ref'),
-        TextCellValue('Type'),
-        TextCellValue('Particulars'),
-        TextCellValue('Debit'),
-        TextCellValue('Credit'),
-        TextCellValue('Balance'),
+    final list = _report?.data ?? [];
+    
+    final rows = <List<dynamic>>[];
+    for (var item in list) {
+      rows.add([
+        item.date,
+        item.ref,
+        item.transType,
+        item.particulars,
+        item.debit,
+        item.credit,
+        item.balance,
       ]);
-
-      sheetObject.appendRow([
-        TextCellValue(''),
-        TextCellValue(''),
-        TextCellValue(''),
-        TextCellValue('Opening Balance'),
-        TextCellValue(''),
-        TextCellValue(''),
-        DoubleCellValue(_report?.openingBalance ?? 0.0),
-      ]);
-
-      for (int i = 0; i < list.length; i++) {
-        final item = list[i];
-        sheetObject.appendRow([
-          TextCellValue(item.date),
-          TextCellValue(item.ref),
-          TextCellValue(item.transType),
-          TextCellValue(item.particulars),
-          DoubleCellValue(item.debit),
-          DoubleCellValue(item.credit),
-          DoubleCellValue(item.balance),
-        ]);
-      }
-
-      sheetObject.appendRow([
-        TextCellValue(''),
-        TextCellValue(''),
-        TextCellValue(''),
-        TextCellValue('TOTAL'),
-        DoubleCellValue(_report?.totalDebit ?? 0.0),
-        DoubleCellValue(_report?.totalCredit ?? 0.0),
-        DoubleCellValue(_report?.closingBalance ?? 0.0),
-      ]);
-
-      var fileBytes = excel.save();
-      final file = File('${dir.path}/customer_statement_report.xlsx');
-      await file.writeAsBytes(fileBytes!);
-
-      await Share.shareXFiles([XFile(file.path, mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')], subject: 'Customer Statement Report');
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Error sharing Excel: $e')));
-      }
     }
+
+    await ReportExportService.shareExcel(
+      context: context,
+      title: 'Customer Statement',
+      fileName: 'customer_statement_report',
+      headers: ['Date', 'Ref', 'Type', 'Particulars', 'Debit (₹)', 'Credit (₹)', 'Balance (₹)'],
+      rows: rows,
+      totalRow: [
+        '', '', '', 'TOTAL',
+        _report?.totalDebit ?? 0.0,
+        _report?.totalCredit ?? 0.0,
+        _report?.closingBalance ?? 0.0,
+      ],
+    );
   }
 
   Future<void> _sharePdf() async {
-    try {
-      final dir = await getTemporaryDirectory();
-      final list = _report?.data ?? [];
-
-      final pdf = pw.Document();
-
-      pdf.addPage(
-        pw.MultiPage(
-          pageFormat: PdfPageFormat.a4,
-          build: (context) => [
-            pw.Header(
-              level: 0,
-              child: pw.Text('Customer Statement Report', style: pw.TextStyle(fontSize: 18, fontWeight: pw.FontWeight.bold)),
-            ),
-            pw.TableHelper.fromTextArray(
-              context: context,
-              headers: ['Date', 'Ref', 'Type', 'Particulars', 'Debit', 'Credit', 'Balance'],
-              data: [
-                [
-                  '',
-                  '',
-                  '',
-                  'Opening Balance',
-                  '',
-                  '',
-                  'Rs. ${(_report?.openingBalance ?? 0.0).toStringAsFixed(2)}',
-                ],
-                ...List<List<dynamic>>.generate(
-                  list.length,
-                  (index) => [
-                    list[index].date,
-                    list[index].ref,
-                    list[index].transType,
-                    list[index].particulars,
-                    list[index].debit == 0 ? '' : 'Rs. ${list[index].debit.toStringAsFixed(2)}',
-                    list[index].credit == 0 ? '' : 'Rs. ${list[index].credit.toStringAsFixed(2)}',
-                    'Rs. ${list[index].balance.toStringAsFixed(2)}',
-                  ],
-                ),
-              ],
-            ),
-            pw.SizedBox(height: 20),
-            pw.Align(
-              alignment: pw.Alignment.centerRight,
-              child: pw.Column(
-                crossAxisAlignment: pw.CrossAxisAlignment.end,
-                children: [
-                  pw.Text('Total Debit: Rs. ${(_report?.totalDebit ?? 0.0).toStringAsFixed(2)}', style: pw.TextStyle(fontWeight: pw.FontWeight.bold)),
-                  pw.Text('Total Credit: Rs. ${(_report?.totalCredit ?? 0.0).toStringAsFixed(2)}', style: pw.TextStyle(fontWeight: pw.FontWeight.bold)),
-                  pw.Text('Closing Balance: Rs. ${(_report?.closingBalance ?? 0.0).toStringAsFixed(2)}', style: pw.TextStyle(fontWeight: pw.FontWeight.bold)),
-                ],
-              ),
-            ),
-          ],
-        ),
-      );
-
-      final file = File('${dir.path}/customer_statement_report.pdf');
-      await file.writeAsBytes(await pdf.save());
-
-      await Share.shareXFiles([XFile(file.path, mimeType: 'application/pdf')], subject: 'Customer Statement Report');
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Error sharing PDF: $e')));
-      }
+    final list = _report?.data ?? [];
+    
+    final rows = <List<String>>[];
+    for (var item in list) {
+      rows.add([
+        item.date,
+        item.ref,
+        item.transType,
+        item.particulars,
+        item.debit == 0 ? '' : 'Rs. ${item.debit.toStringAsFixed(2)}',
+        item.credit == 0 ? '' : 'Rs. ${item.credit.toStringAsFixed(2)}',
+        'Rs. ${item.balance.toStringAsFixed(2)}',
+      ]);
     }
+
+    await ReportExportService.sharePdf(
+      context: context,
+      title: 'Customer Statement',
+      fileName: 'customer_statement_report',
+      headers: ['Date', 'Ref', 'Type', 'Particulars', 'Debit', 'Credit', 'Balance'],
+      rows: rows,
+      totalRow: [
+        '', '', '', 'TOTAL',
+        'Rs. ${(_report?.totalDebit ?? 0.0).toStringAsFixed(2)}',
+        'Rs. ${(_report?.totalCredit ?? 0.0).toStringAsFixed(2)}',
+        'Rs. ${(_report?.closingBalance ?? 0.0).toStringAsFixed(2)}',
+      ],
+    );
   }
 }

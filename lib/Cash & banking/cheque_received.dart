@@ -1,3 +1,6 @@
+﻿import 'dart:convert';
+
+import '../Services/http_service.dart';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
@@ -143,7 +146,7 @@ class _ChequeReceivedPageState extends State<ChequeReceivedPage> {
         'ln': (ln == 0.0) ? '145' : ln.toString(),
       };
 
-      final response = await http.post(
+      final response = await HttpService.post(
         Uri.parse('https://tradesoft.co.in/api/mobile/index.php'),
         body: body,
       ).timeout(const Duration(seconds: 20));
@@ -199,7 +202,7 @@ class _ChequeReceivedPageState extends State<ChequeReceivedPage> {
         'chq_date': chqDate,
       };
 
-      final response = await http.post(
+      final response = await HttpService.post(
         Uri.parse('https://tradesoft.co.in/api/mobile/index.php'),
         body: body,
       ).timeout(const Duration(seconds: 20));
@@ -261,7 +264,7 @@ class _ChequeReceivedPageState extends State<ChequeReceivedPage> {
         'ln': (ln == 0.0) ? '145' : ln.toString(),
       };
 
-      final response = await http.post(
+      final response = await HttpService.post(
         Uri.parse('https://tradesoft.co.in/api/mobile/index.php'),
         body: body,
       ).timeout(const Duration(seconds: 20));
